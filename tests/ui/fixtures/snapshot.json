@@ -3178,250 +3178,6 @@
         }
       }
     },
-    "/api/predictions": {
-      "predictions": [
-        {
-          "id": 1,
-          "text": "A new open-weight model tops a public coding benchmark this quarter.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-03-31",
-          "confidence": 0.62,
-          "verified": null,
-          "generated_at": "2025-12-28",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 2,
-          "text": "Consumer GPU prices fall at least 10% by spring.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-04-30",
-          "confidence": 0.48,
-          "verified": null,
-          "generated_at": "2025-12-28",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 3,
-          "text": "A major browser ships an on-device model API.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-06-30",
-          "confidence": 0.55,
-          "verified": null,
-          "generated_at": "2025-12-28",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 4,
-          "text": "Home lab RAM prices rise again before summer.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-06-30",
-          "confidence": 0.41,
-          "verified": null,
-          "generated_at": "2025-12-28",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 5,
-          "text": "A 4B model passes 70% on a standard reasoning test.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2025-12-31",
-          "confidence": 0.7,
-          "verified": true,
-          "generated_at": "2025-12-28",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 6,
-          "text": "A cloud provider cuts small-model prices by half.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2025-12-15",
-          "confidence": 0.35,
-          "verified": false,
-          "generated_at": "2025-12-28",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 7,
-          "text": "An open model under 10B tops a translation benchmark.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-05-31",
-          "confidence": 0.58,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 8,
-          "text": "A major laptop maker ships 128 GB unified memory as standard.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-09-30",
-          "confidence": 0.33,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 9,
-          "text": "A new inference server release doubles long-context speed.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-04-30",
-          "confidence": 0.51,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 10,
-          "text": "An EU rule on AI labelling takes effect.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-08-02",
-          "confidence": 0.66,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 11,
-          "text": "A popular vector database adds built-in reranking.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-03-31",
-          "confidence": 0.6,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 12,
-          "text": "Small business AI adoption passes 40% in a national survey.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-06-30",
-          "confidence": 0.44,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 13,
-          "text": "A browser-based model runs a 7B model at 20 tokens per second.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-07-31",
-          "confidence": 0.39,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 14,
-          "text": "An open speech model matches a paid service on accuracy.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-05-31",
-          "confidence": 0.57,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 15,
-          "text": "A home NAS vendor adds a local model app.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-06-30",
-          "confidence": 0.62,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 16,
-          "text": "A large cloud outage lasts more than 6 hours.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-12-31",
-          "confidence": 0.29,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 17,
-          "text": "A new mixture-of-experts model fits in 32 GB at 4 bit.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-02-28",
-          "confidence": 0.71,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 18,
-          "text": "A desktop GPU with 48 GB launches under 1,500.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-10-31",
-          "confidence": 0.22,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 19,
-          "text": "A coding agent passes 80% on a public repair benchmark.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-09-30",
-          "confidence": 0.47,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        },
-        {
-          "id": 20,
-          "text": "An open embedding model tops a retrieval leaderboard.",
-          "domain": "tech",
-          "geography": "",
-          "timeframe": "2026-04-30",
-          "confidence": 0.64,
-          "verified": null,
-          "generated_at": "2025-12-29",
-          "brief": "",
-          "reasoning": ""
-        }
-      ]
-    },
     "/api/files/list": {
       "files": []
     },
@@ -3433,7 +3189,7 @@
         {
           "id": "research:r-demo-01",
           "kind": "research",
-          "name": "Research: which e-ink tablets handle handwritten notes best under \u00a3300?",
+          "name": "Research: which e-ink tablets handle handwritten notes best under £300?",
           "description": "standard on demo-model-30b",
           "schedule": "one-off",
           "next": null,
@@ -4059,7 +3815,7 @@
         {
           "ts": 1767264700,
           "action": "research_start",
-          "target": "which e-ink tablets handle handwritten notes best under \u00a3300?",
+          "target": "which e-ink tablets handle handwritten notes best under £300?",
           "outcome": "ok",
           "actor": "local",
           "id": "r-demo-01",
@@ -4149,7 +3905,7 @@
         "requests": 1515,
         "extra": [
           {
-            "currency": "\u00a3",
+            "currency": "£",
             "cost": 0.17
           }
         ],
@@ -5647,7 +5403,7 @@
           "cache": 0,
           "requests": 36,
           "cost": 0.408,
-          "currency": "\u00a3",
+          "currency": "£",
           "priced": true
         },
         {
@@ -5755,7 +5511,7 @@
           "tokens": 62000,
           "requests": 12,
           "cost": 0.166,
-          "currency": "\u00a3"
+          "currency": "£"
         },
         {
           "id": "research:r-0107-a",
@@ -5764,7 +5520,7 @@
           "tokens": 54000,
           "requests": 12,
           "cost": 0.144,
-          "currency": "\u00a3"
+          "currency": "£"
         },
         {
           "id": "research:r-1229-b",
@@ -5773,7 +5529,7 @@
           "tokens": 35500,
           "requests": 12,
           "cost": 0.098,
-          "currency": "\u00a3"
+          "currency": "£"
         }
       ],
       "prices": {
@@ -5788,7 +5544,7 @@
           "in": 2.0,
           "out": 8.0,
           "cache": 0.0,
-          "currency": "\u00a3",
+          "currency": "£",
           "from": "research"
         }
       },
@@ -6232,7 +5988,7 @@
           "added": true,
           "price_in": 2,
           "price_out": 8,
-          "currency": "\u00a3",
+          "currency": "£",
           "size": "large",
           "note": "Large model. The best results this app can give, but the report is still only as good as the sources it could read."
         }
@@ -6259,7 +6015,7 @@
       "runs": [
         {
           "id": "20260101-104800-a1b2c3",
-          "question": "Which e-ink tablets handle handwritten notes best under \u00a3300?",
+          "question": "Which e-ink tablets handle handwritten notes best under £300?",
           "status": "running",
           "started": "Thu 1 Jan 10:48",
           "model": "local-main",
@@ -6311,7 +6067,7 @@
     "/api/research/runs/20260101-104800-a1b2c3": {
       "id": "20260101-104800-a1b2c3",
       "meta": {
-        "question": "Which e-ink tablets handle handwritten notes best under \u00a3300?",
+        "question": "Which e-ink tablets handle handwritten notes best under £300?",
         "model": "local-main",
         "depth": "quick",
         "started": "Thu 1 Jan 10:48",

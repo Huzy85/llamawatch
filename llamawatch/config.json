@@ -18,7 +18,6 @@
     "docker": true,
     "processes": true,
     "press_room": true,
-    "predictions": true,
     "library": true,
     "docs": true,
     "files": true,

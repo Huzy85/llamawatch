@@ -167,20 +167,19 @@ def test_press_room_search_missing_db():
 
 
 def test_knowledge_sources_reports_what_is_set_up(tmp_path):
-    """Fresh install: neither Intel source. A real DB file and a DSN turn them on."""
+    """Fresh install: no Intel source. A real articles DB turns it on."""
     _safe_cwd()
     from fastapi.testclient import TestClient
     import llamawatch.server as srv
     from llamawatch.server import app
 
     client = TestClient(app)
-    assert client.get("/api/knowledge/sources").json() == {"press_room": False, "predictions": False}
+    assert client.get("/api/knowledge/sources").json() == {"press_room": False}
 
     db = tmp_path / "articles.db"
     _make_articles_db(db, [])
-    with mock.patch.object(srv, "_pr_db", return_value=db), \
-         mock.patch("llamawatch.routes.knowledge.load_config", return_value={"predictions_dsn": "postgresql://x"}):
-        assert client.get("/api/knowledge/sources").json() == {"press_room": True, "predictions": True}
+    with mock.patch.object(srv, "_pr_db", return_value=db):
+        assert client.get("/api/knowledge/sources").json() == {"press_room": True}
 
     with mock.patch.object(srv, "_pr_db", return_value=tmp_path / "missing.db"):
         assert client.get("/api/knowledge/sources").json()["press_room"] is False

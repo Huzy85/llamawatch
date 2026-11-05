@@ -1381,28 +1381,19 @@ body::before {
   flex-shrink: 0;
 }
 
-/* ── Intel panel: 2-column split ── */
+/* ── Intel panel: Press Room ── */
 #intel-split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
-/* A panel with no source configured is hidden; the other takes the width */
-#know-panel-intel.no-pr #intel-pressroom,
-#know-panel-intel.no-pred #intel-predictions,
-#know-panel-intel.no-pr.no-pred #intel-split { display: none !important; }
-#know-panel-intel.no-pr #intel-split,
-#know-panel-intel.no-pred #intel-split { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
+/* With no Press Room source set up, show the setup note instead */
+#know-panel-intel.no-pr #intel-split { display: none !important; }
 #intel-none { display: none; }
-#know-panel-intel.no-pr.no-pred #intel-none { display: flex; }
+#know-panel-intel.no-pr #intel-none { display: flex; }
 #intel-pressroom {
-  display: flex; flex-direction: column;
-  border-right: 1px solid var(--rule);
-  overflow: hidden;
-}
-#intel-predictions {
   display: flex; flex-direction: column;
   overflow: hidden;
 }
@@ -1496,239 +1487,6 @@ body::before {
 .lib-doc-item:hover .lib-doc-copy { opacity: 1; }
 .lib-doc-copy:hover { background: rgba(45,212,191,0.14); }
 
-@media (max-width: 1024px) {
-  #intel-split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  #intel-pressroom { border-right: none; border-bottom: 1px solid var(--rule); }
-}
-
-/* ── Predictions scatter ── */
-#predictions-feed {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.pred-detail {
-  margin: 6px 12px 4px;
-  padding: 10px 14px;
-  background: rgba(13,16,24,0.85);
-  border: 1px solid rgba(45,212,191,0.22);
-  border-radius: 6px;
-  flex-shrink: 0;
-  animation: pred-in .16s ease;
-}
-@keyframes pred-in { from { opacity:0;transform:translateY(-4px) } to { opacity:1;transform:none } }
-.pred-detail-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-.pred-detail-x {
-  margin-left: auto;
-  font-size: var(--fs-4);
-  color: var(--text-3);
-  background: none;
-  border: none;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0 2px;
-  flex-shrink: 0;
-}
-.pred-detail-x:hover { color: var(--text-1); }
-.pred-detail-body {
-  font-size: var(--fs-1);
-  color: var(--text-1);
-  line-height: 1.5;
-  margin: 0 0 8px;
-}
-.pred-detail-copy { margin-top: 2px; }
-.pred-v-ok   { font-size: var(--fs-1); color: #34d399; }
-.pred-v-err  { font-size: var(--fs-1); color: #f87171; }
-.pred-v-pend { font-size: var(--fs-1); color: var(--text-3); }
-.pred-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 6px 14px 8px;
-  flex-shrink: 0;
-}
-.pred-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--fs-1);
-  font-family: monospace;
-  color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.pred-notf-hdr {
-  font-size: var(--fs-1);
-  font-family: monospace;
-  letter-spacing: 0.1em;
-  color: var(--text-3);
-  text-transform: uppercase;
-  padding: 6px 14px 4px;
-  border-top: 1px solid var(--rule);
-  flex-shrink: 0;
-}
-.pred-notf-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--rule);
-  font-size: var(--fs-1);
-  flex-shrink: 0;
-}
-
-/* ── World map (geographic signal) ── */
-.pred-worldmap-wrap {
-  flex-shrink: 0;
-  position: relative;
-}
-.pred-map-reset-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: rgba(24,28,42,0.82);
-  border: 1px solid rgba(141,152,180,0.22);
-  color: rgba(141,152,180,0.75);
-  font-size: var(--fs-1);
-  font-family: monospace;
-  padding: 3px 7px;
-  border-radius: 4px;
-  cursor: pointer;
-  z-index: 2;
-  transition: background .12s, color .12s;
-}
-.pred-map-reset-btn:hover {
-  background: rgba(55,70,105,0.6);
-  color: rgba(200,210,230,0.95);
-}
-.pred-map-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 8px 12px 10px;
-  font-size: var(--fs-1);
-  font-family: monospace;
-  color: rgba(141,152,180,0.7);
-  border-top: 1px solid var(--rule);
-}
-.pred-map-legend-item {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-@keyframes pred-geo-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.7; }
-  60%       { transform: scale(2.6); opacity: 0; }
-}
-.pred-geo-ring {
-  animation: pred-geo-pulse 2.8s ease-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.pred-geo-pin:hover .pred-geo-ring {
-  animation-play-state: paused;
-  opacity: 0.5;
-}
-.pred-geo-detail {
-  margin: 6px 12px 4px;
-}
-.pred-geo-detail-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.pred-geo-detail-item {
-  padding: 8px 0;
-  border-top: 1px solid rgba(255,255,255,0.05);
-}
-.pred-geo-detail-item:first-of-type { border-top: none; }
-.pred-geo-tag {
-  font-size: var(--fs-1);
-  font-family: monospace;
-  letter-spacing: 0.06em;
-  color: rgba(141,152,180,0.75);
-  text-transform: uppercase;
-}
-.pred-detail-brief {
-  font-size: var(--fs-1);
-  color: var(--text-3);
-  line-height: 1.5;
-  margin: 0 0 6px;
-  border-left: 2px solid rgba(45,212,191,0.2);
-  padding-left: 8px;
-}
-
-/* ── Predictions feed (old plain rows — kept for compat) ── */
-.pred-row {
-  padding: 10px var(--sp-3);
-  border-bottom: 1px solid var(--rule);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.pred-row:hover { background: rgba(255,255,255,0.02); }
-.pred-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-.pred-domain {
-  font-size: var(--fs-1);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 3px;
-  border: 1px solid;
-  flex-shrink: 0;
-}
-.pred-domain-conflict { color: #f87171; border-color: #f8717140; background: #f8717108; }
-.pred-domain-economic { color: #fbbf24; border-color: #fbbf2440; background: #fbbf2408; }
-.pred-domain-political { color: #60a5fa; border-color: #60a5fa40; background: #60a5fa08; }
-.pred-domain-technology { color: #2dd4bf; border-color: #2dd4bf40; background: #2dd4bf08; }
-.pred-domain-social    { color: #a78bfa; border-color: #a78bfa40; background: #a78bfa08; }
-.pred-domain-general   { color: var(--text-3); border-color: var(--rule); background: transparent; }
-.pred-confidence {
-  font-size: var(--fs-1);
-  font-family: monospace;
-  color: var(--text-2);
-}
-.pred-timeframe {
-  font-size: var(--fs-1);
-  color: var(--text-3);
-  font-family: monospace;
-  margin-left: auto;
-}
-.pred-verified-tick { color: #34d399; font-size: var(--fs-1); }
-.pred-verified-cross { color: #f87171; font-size: var(--fs-1); }
-.pred-text {
-  font-size: var(--fs-1);
-  color: var(--text-1);
-  line-height: 1.45;
-}
-.pred-copy-btn {
-  align-self: flex-start;
-  font-size: var(--fs-1);
-  padding: 2px 8px;
-  border-radius: 3px;
-  border: 1px solid rgba(45,212,191,0.25);
-  background: rgba(45,212,191,0.06);
-  color: var(--teal-hi);
-  cursor: pointer;
-  transition: background .15s;
-}
-.pred-copy-btn:hover { background: rgba(45,212,191,0.14); }
-.pred-copy-btn.copied { color: #34d399; border-color: #34d39940; }
 
 /* ── Files panel ── */
 .file-drop-zone {
@@ -3117,8 +2875,8 @@ body {
 }
 
 /* ═══ WIDE EXTRAS (see wide.js) ═════════════════════════════════════════════
-   Content only, no zoom: wide windows show more rows (containers, processes,
-   predictions). Gauges stay 2x2 at every width. */
+   Content only, no zoom: wide windows show more rows (containers and
+   processes). Gauges stay 2x2 at every width. */
 .wide-only { display: none; }
 @media (min-width: 1700px) {
   .wide-panel.wide-only { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
@@ -3170,16 +2928,6 @@ body {
   .gpu-bar-track { height: 8px; border-radius: 4px; }
   .gpu-bar-label, .gpu-bar-val, .fleet-ram-val { font-size: 13px; }
   .fleet-ram-chip { font-size: 12px; padding: 2px 6px; }
-}
-
-/* Knowledge: prediction list fills the space under the map (laptop and up) */
-@media (min-width: 1025px) {
-  #wide-preds.wide-only { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; border-top: 1px solid var(--rule); }
-  #wide-preds .col-title { padding: 8px 12px; position: sticky; top: 0; background: var(--bg, #060911); }
-  .wide-pred-row { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; padding: 7px 12px; border-bottom: 1px solid var(--rule); font-size: var(--fs-1); }
-  .wide-pred-row b { color: var(--lw-accent, #9b7bf7); grid-row: span 2; }
-  .wide-pred-row em { font-style: normal; color: var(--text-3); font-size: var(--fs-1); }
-  #predictions-feed { flex: 0 0 auto; max-height: 62%; }
 }
 
 @media (min-width: 1700px) {

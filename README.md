@@ -65,7 +65,7 @@ Within the Monitor page, the views work as a carousel. Swipe, use the arrow keys
 |------|--------------|
 | **Command** | The inference engine at a glance — active model name, slot occupancy pips, an animated status orb (idle / generating / swapping, with step-by-step swap progress), live system gauges (CPU/RAM/temp/disk), real-time inference speed (tokens/s, latency percentiles), network throughput, GPU utilisation/VRAM, per-machine memory, background agent status, and **quick-action buttons**. |
 | **System** | Hardware for every machine in your fleet — CPU and RAM gauges, temperature/disk/load bars, Docker containers with start/stop/restart, top-process breakdowns, and anomaly alerts. |
-| **Knowledge** | Optional data sources — an articles/news feed, an interactive predictions world map, your RAG knowledge base, a markdown docs browser, and file upload/download. Each section appears only if you've configured its source. |
+| **Knowledge** | Optional data sources — an articles/news feed, your RAG knowledge base, a markdown docs browser, and file upload/download. Each section appears only if you've configured its source. |
 
 **Quick-action buttons** are one-click shell commands you define in Settings → Studio. Give each button a label, icon, and shell command — anything from restarting a service to running a script — and it appears as a button on the Command view. All actions are gated by the same auth/localhost rule as the rest of the dashboard.
 
@@ -123,21 +123,6 @@ Add multiple backends; the dashboard shows them all.
 
 All off by default, and their panels stay hidden until set up. Most are set in `config.local.json`; the [setup guide](docs/SETUP.md#level-6-optional-extras) has the exact lines to add.
 
-- **Predictions** — a PostgreSQL source of forecasts (interactive world map). Set `predictions_dsn` in `config.local.json` to a PostgreSQL connection string. Requires the `[predictions]` extra (`pip install ".[predictions]"`). Expected table:
-  ```sql
-  CREATE TABLE predictions (
-      id UUID PRIMARY KEY,
-      prediction_text TEXT,
-      domain TEXT,
-      geography TEXT,
-      timeframe TIMESTAMPTZ,
-      confidence_score NUMERIC,
-      verified BOOLEAN,
-      generated_at TIMESTAMPTZ,
-      brief TEXT,
-      reasoning TEXT
-  );
-  ```
 - **Articles feed** — a SQLite articles/news DB. Set `press_room_db` in `config.local.json` to the path of your SQLite file. Every column below must exist, or the list stays empty. Expected table:
   ```sql
   CREATE TABLE articles (
@@ -244,7 +229,7 @@ Python 3.10+ required to run the server.
 - **Auth**: Argon2id + session cookies
 - **Secrets**: Fernet-encrypted with a local key (`secret.key`, or `LLAMAWATCH_SECRET_KEY`). The key sits beside the config by default — this protects against casual exposure (sharing/backups), not an attacker who can read your home directory
 
-All frontend dependencies are vendored. `pip install .` is all you need to run. Optional extras: `pip install ".[predictions]"` (PostgreSQL predictions panel), `pip install ".[documents]"` (PDF/Word chat attachments) and `pip install ".[research]"` (the Research page; then run `playwright install chromium`).
+All frontend dependencies are vendored. `pip install .` is all you need to run. Optional extras: `pip install ".[documents]"` (PDF/Word chat attachments) and `pip install ".[research]"` (the Research page; then run `playwright install chromium`).
 
 Installing into its own virtual environment keeps llamawatch's web-framework versions separate from other Python apps on the machine:
 

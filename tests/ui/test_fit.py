@@ -69,29 +69,6 @@ def test_docker_list_shows_whole_rows(page_at, name, w, h):
     assert page.evaluate(_CUT_ROWS) == [], f"{name}: docker row cut in half at the list's bottom edge"
 
 
-_PRED_ROWS = """() => {
-  const t = document.getElementById('wide-preds');
-  const r = t.getBoundingClientRect();
-  const cut = [...t.querySelectorAll('.wide-pred-row')].map(k => k.getBoundingClientRect())
-    .filter(k => k.top < r.bottom - 1 && k.bottom > r.bottom + 1).length;
-  return [cut, getComputedStyle(t).overflowY, t.scrollHeight > t.clientHeight];
-}"""
-
-
-@pytest.mark.parametrize("name,w,h", [v for v in VIEWPORTS if v[0] != "phone"])
-def test_prediction_list_scrolls_and_shows_whole_rows(page_at, name, w, h):
-    page = page_at(w, h)
-    if page.is_visible("#view-nav"):
-        page.click(".view-dot[data-view='2']")
-    page.wait_for_timeout(2500)
-    if not page.locator("#wide-preds .wide-pred-row").count():
-        pytest.skip("no wide prediction list at this size")
-    cut, overflow, more = page.evaluate(_PRED_ROWS)
-    assert cut == 0, f"{name}: prediction row cut in half at the bottom"
-    if more:
-        assert overflow in ("auto", "scroll"), f"{name}: more predictions than fit, but the list cannot scroll"
-
-
 _FEED_CUT = """() => {
   const t = document.getElementById('pressroom-feed');
   const r = t.getBoundingClientRect();
@@ -125,38 +102,3 @@ def test_no_empty_quick_actions_strip(page_at, name, w, h):
         assert not page.is_visible("#quick-actions"), f"{name}: empty quick-actions strip on show"
 
 
-@pytest.mark.parametrize("name,w,h", VIEWPORTS)
-def test_map_has_no_blank_band(page_at, name, w, h):
-    page = page_at(w, h)
-    if page.is_visible("#view-nav"):
-        page.click(".view-dot[data-view='2']")
-    page.wait_for_selector(".pred-worldmap-wrap svg", timeout=10000)
-    page.wait_for_timeout(800)
-    sw, sh = page.evaluate("(() => { const r = document.querySelector('.pred-worldmap-wrap svg').getBoundingClientRect(); return [r.width, r.height]; })()")
-    assert sh <= sw / 2 + 2, f"{name}: map box {sw:.0f}x{sh:.0f} leaves a blank band"
-
-
-def test_prediction_list_refits_when_rows_change_height(page_at):
-    # a late web font changes row heights without resizing the list; it must still end on a whole row
-    page = page_at(1920, 1080)
-    page.wait_for_selector("#wide-preds .wide-pred-row", timeout=8000)
-    page.wait_for_timeout(800)
-    page.add_style_tag(content=".wide-pred-row { font-size: 17px !important; line-height: 1.7 !important; }")
-    page.wait_for_timeout(600)
-    cut, _overflow, _more = page.evaluate(_PRED_ROWS)
-    assert cut == 0, "prediction row cut in half after the rows changed height"
-
-
-def test_prediction_refresh_does_not_keep_old_rows_alive(page_at):
-    track = """(() => { const R = window.ResizeObserver; window.__obs = new Set();
-      window.ResizeObserver = class extends R {
-        observe(t, o) { window.__obs.add(t); return super.observe(t, o); }
-        unobserve(t) { window.__obs.delete(t); return super.unobserve(t); }
-        disconnect() { window.__obs.clear(); return super.disconnect(); } }; })()"""
-    page = page_at(1920, 1080, init=track)
-    page.wait_for_selector("#wide-preds .wide-pred-row", timeout=8000)
-    for _ in range(3):
-        page.clock.run_for(121000)
-        page.wait_for_timeout(300)
-    dead = page.evaluate("() => [...window.__obs].filter(t => !t.isConnected).length")
-    assert dead == 0, f"{dead} removed rows still watched"

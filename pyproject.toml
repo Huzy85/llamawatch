@@ -31,7 +31,6 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8.0", "pytest-asyncio>=0.23", "httpx>=0.27"]
-predictions = ["psycopg2-binary>=2.9"]
 documents = ["pypdf>=4.0", "python-docx>=1.1"]
 ui = ["playwright>=1.45", "pillow>=10"]
 research = ["trafilatura>=2.0", "playwright>=1.45", "pypdf>=6.0"]

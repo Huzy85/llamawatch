@@ -2,6 +2,13 @@
 
 All notable changes to llamawatch are documented here.
 
+## Unreleased
+
+### Removed
+- The Predictions panel and world map on the Knowledge page, with the
+  `/api/predictions` route, the `predictions_dsn` setting and the
+  `[predictions]` extra. Intel now shows the articles feed only.
+
 ## 0.6.0
 
 ### Added

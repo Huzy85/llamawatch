@@ -49,7 +49,7 @@ def test_rest_served_from_snapshot(sample_client):
     r = sample_client.get("/api/models")
     assert r.status_code == 200
     assert r.json()["models"][0]["model_id"] == "demo-model-30b"
-    assert sample_client.get("/api/predictions?limit=200").json()["predictions"][0]["id"] == 1
+    assert sample_client.get("/api/predictions").status_code == 404
 
 
 def test_research_log_honours_since(sample_client):

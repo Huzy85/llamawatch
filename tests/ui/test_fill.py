@@ -63,18 +63,6 @@ def test_history_draws_a_line_for_every_card(page_at):
     assert page.locator("#wh-svg polyline").count() == cards == 4
 
 
-def test_prediction_list_fills_column(page_at):
-    page = page_at(5120, 1440)
-    page.wait_for_function("document.querySelectorAll('#wide-preds .wide-pred-row').length > 0", timeout=15000)
-    page.wait_for_timeout(2500)  # map tab auto-opens after 1.5s
-    gap = page.evaluate("""() => {
-      const col = document.getElementById('intel-predictions').getBoundingClientRect();
-      const rows = document.querySelectorAll('#wide-preds .wide-pred-row');
-      return Math.round(col.bottom - rows[rows.length - 1].getBoundingClientRect().bottom);
-    }""")
-    assert gap <= MAX_GAP, f"{gap}px blank under the prediction list"
-
-
 def test_press_room_fills_column(page_at):
     page = page_at(5120, 1440)
     page.wait_for_function("document.querySelectorAll('#pressroom-feed > *').length > 5", timeout=15000)
@@ -118,29 +106,3 @@ def test_history_shows_hot_line_when_near_limit(page_at):
     assert "dashed" in page.text_content("#wh-note")
 
 
-@pytest.mark.parametrize("name,w,h", VIEWPORTS)
-def test_predictions_load_without_a_click(page_at, name, w, h):
-    page = page_at(w, h)
-    if page.is_visible("#view-nav"):
-        page.click(".view-dot[data-view='2']")
-    page.wait_for_function("document.querySelectorAll('#predictions-feed .know-empty-state').length === 0", timeout=8000)
-
-
-@pytest.mark.parametrize("name,w,h", [v for v in VIEWPORTS if v[0] != "phone"])
-def test_predictions_column_has_no_dead_space(page_at, name, w, h):
-    page = page_at(w, h)
-    if page.is_visible("#view-nav"):
-        page.click(".view-dot[data-view='2']")
-    page.wait_for_selector(".pred-worldmap-wrap svg", timeout=10000)
-    page.wait_for_timeout(1000)
-    gap = page.evaluate("""() => {
-      const col = document.getElementById('intel-predictions').getBoundingClientRect();
-      let bottom = col.top;
-      for (const el of document.querySelectorAll('#intel-predictions *')) {
-        const s = getComputedStyle(el); if (s.display === 'none') continue;
-        const r = el.getBoundingClientRect();
-        if (r.height > 0 && r.width > 0 && el.children.length === 0 && el.textContent.trim()) bottom = Math.max(bottom, Math.min(r.bottom, col.bottom));
-      }
-      return Math.round(col.bottom - bottom);
-    }""")
-    assert gap <= MAX_GAP, f"{name}: {gap}px blank at the bottom of the predictions column"

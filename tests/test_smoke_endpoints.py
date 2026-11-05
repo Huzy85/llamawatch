@@ -100,14 +100,6 @@ async def test_quick_action_unknown_id_404(client):
 
 
 @pytest.mark.asyncio
-async def test_predictions_disabled_without_dsn(client):
-    async with client as c:
-        r = await c.get("/api/predictions")
-    assert r.status_code == 200
-    assert r.json()["disabled"] is True
-
-
-@pytest.mark.asyncio
 async def test_search_disabled_without_url(client):
     async with client as c:
         r = await c.post("/api/search", params={"q": "anything"})
@@ -191,10 +183,10 @@ async def test_write_endpoints_blocked_from_nonlocal_when_auth_off(tmp_cfg):
 
 
 @pytest.mark.asyncio
-async def test_predictions_dsn_password_redacted(tmp_path):
-    """SECURITY: a password embedded in a DSN must not leak via GET /api/settings."""
+async def test_secret_redacted_from_settings(tmp_path):
+    """SECURITY: a stored secret must not leak via GET /api/settings."""
     cfg = {"port": 8450, "host": "127.0.0.1", "auth_enabled": False, "backends": [],
-           "predictions_dsn": "postgresql://user:SUPERSECRET@db:5432/x"}
+           "api_key": "SUPERSECRET"}
     (tmp_path / "config.json").write_text(json.dumps(cfg))
     config_mod.reset_config(); config_mod.load_config(config_dir=tmp_path)
     from llamawatch.server import app

@@ -412,7 +412,7 @@
             <button class="know-tab" data-panel="library">LIBRARY</button>
           </div>
 
-          <!-- Panel 1: INTEL — Press Room + Predictions side by side -->
+          <!-- Panel 1: INTEL — Press Room -->
           <div id="know-panel-intel" class="know-panel know-panel-active">
             <div id="intel-split">
 
@@ -435,28 +435,10 @@
                 </div>
               </div>
 
-              <!-- Right: Predictions -->
-              <div id="intel-predictions" data-panel="predictions">
-                <div class="know-col-hdr">
-                  <span class="know-col-title">PREDICTIONS</span>
-                  <div style="margin-left:auto;display:flex;gap:4px">
-                    <button class="know-toggle-btn know-toggle-active" id="pred-filter-all">All</button>
-                    <button class="know-toggle-btn" id="pred-filter-pending">Pending</button>
-                    <button class="know-toggle-btn" id="pred-filter-verified">Verified</button>
-                  </div>
-                </div>
-                <div id="predictions-feed" class="know-feed">
-                  <div class="know-empty-state know-empty-state-sm">
-                    <div class="know-empty-icon">◎</div>
-                    <div class="know-empty-title">Click to load</div>
-                  </div>
-                </div>
-              </div>
-
             </div><!-- #intel-split -->
             <div id="intel-none" class="know-empty-state">
               <div class="know-empty-title">Nothing set up for Intel yet</div>
-              <div class="know-empty-sub">Intel shows articles from a Press Room database (<code>press_room_db</code>) and predictions from PostgreSQL (<code>predictions_dsn</code>). Add either to <code>config.local.json</code> and restart; <a href="https://github.com/Huzy85/llamawatch/blob/main/docs/SETUP.md#knowledge-page" target="_blank" rel="noopener">the setup guide</a> shows how.</div>
+              <div class="know-empty-sub">Intel shows articles from a Press Room database (<code>press_room_db</code>). Add it to <code>config.local.json</code> and restart; <a href="https://github.com/Huzy85/llamawatch/blob/main/docs/SETUP.md#knowledge-page" target="_blank" rel="noopener">the setup guide</a> shows how.</div>
             </div>
           </div>
 

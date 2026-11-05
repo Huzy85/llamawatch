@@ -175,9 +175,9 @@ def test_terminal_env_drops_secrets():
 
 # ── stored secrets ───────────────────────────────────────────────────────────
 
-def test_predictions_dsn_is_encrypted_at_rest():
+def test_secrets_are_encrypted_at_rest():
     from llamawatch.config import decrypt_secrets, encrypt_secrets
-    dsn = "postgresql://reader:pw@db.example.com/stats"
-    stored = encrypt_secrets({"predictions_dsn": dsn})
-    assert stored["predictions_dsn"] != dsn
-    assert decrypt_secrets(stored)["predictions_dsn"] == dsn
+    key = "sk-test-123"
+    stored = encrypt_secrets({"api_key": key})
+    assert stored["api_key"] != key
+    assert decrypt_secrets(stored)["api_key"] == key

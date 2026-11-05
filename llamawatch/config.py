@@ -15,9 +15,9 @@ _config: dict | None = None
 _config_dir: Path | None = None
 
 
-_CREDENTIAL_KEYS = frozenset({"password", "api_key", "auth_password_hash", "secret", "token", "key_passphrase", "predictions_dsn"})
+_CREDENTIAL_KEYS = frozenset({"password", "api_key", "auth_password_hash", "secret", "token", "key_passphrase"})
 
-SECRET_KEYS = frozenset({"password", "api_key", "secret", "token", "key_passphrase", "predictions_dsn"})
+SECRET_KEYS = frozenset({"password", "api_key", "secret", "token", "key_passphrase"})
 
 
 def _walk_secrets(obj, fn):

@@ -1,6 +1,5 @@
 /* Wide-screen extras (>= 1700px): fill empty space with more information.
-   Read-only mirrors of data the dashboard already loads. The prediction list
-   also shows on laptops (>= 1025px); the rest is display:none below 1700px. */
+   Read-only mirrors of data the dashboard already loads; display:none below 1700px. */
 (function () {
   "use strict";
   var esc = function (s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; };
@@ -109,42 +108,6 @@
       });
       loadH();
       setInterval(loadH, 120000);
-    }
-
-    // ── Knowledge page: prediction list under the map ────────────────────────
-    var pred = $("intel-predictions");
-    if (pred) {
-      var list = mk("div", "wide-preds", "wide-panel");
-      pred.appendChild(list);
-      var load = function () {
-        fetch("/api/predictions?limit=200").then(function (r) { return r.json(); }).then(function (d) {
-          unwatchRows();
-          var ps = (d.predictions || []).slice().sort(function (a, b) { return (b.confidence || 0) - (a.confidence || 0); });
-          list.innerHTML = '<div class="col-title">All predictions · ' + ps.length + '</div>' + ps.slice(0, 40).map(function (p) {
-            var conf = p.confidence != null ? Math.round(p.confidence * 100) + "%" : "—";
-            var tf = p.timeframe ? String(p.timeframe).slice(0, 10) : "no deadline";
-            var st = p.verified == null ? "pending" : "verified";
-            return '<div class="wide-pred-row"><b>' + esc(conf) + '</b><span>' + esc(p.text) + '</span><em>' + esc(p.domain || "general") + ' · ' + esc(tf) + ' · ' + st + '</em></div>';
-          }).join("");
-          watchRows();
-          fitWhole();
-        }).catch(function () {});
-      };
-      // end the list on a whole row; the rest scrolls
-      var fitWhole = function () {
-        list.style.maxHeight = "";
-        if (list.scrollHeight <= list.clientHeight + 1) return;
-        var top = list.getBoundingClientRect().top, bottom = top + list.clientHeight, last = 0;
-        list.querySelectorAll(".wide-pred-row").forEach(function (r) { var b = r.getBoundingClientRect().bottom; if (b <= bottom + 1) last = b; });
-        if (last) list.style.maxHeight = Math.floor(last - top) + "px";
-      };
-      // rows can change height on their own (a late web font), so watch them too
-      var ro = window.ResizeObserver && new ResizeObserver(function () { requestAnimationFrame(fitWhole); });
-      if (ro) { ro.observe(pred); ro.observe(list); }
-      var unwatchRows = function () { if (ro) list.querySelectorAll(".wide-pred-row").forEach(function (r) { ro.unobserve(r); }); };
-      var watchRows = function () { if (ro) list.querySelectorAll(".wide-pred-row").forEach(function (r) { ro.observe(r); }); };
-      load();
-      setInterval(load, 120000);
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

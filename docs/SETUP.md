@@ -519,7 +519,7 @@ If you also run a search service for your documents, its address goes at the top
 "hub_api_key_path": "~/.config/my-hub/key.txt"
 ```
 
-**Intel** shows two optional data feeds that you fill from your own scripts.
+**Intel** shows an optional articles feed that you fill from your own scripts.
 
 *Articles* reads a SQLite file:
 
@@ -546,34 +546,7 @@ CREATE TABLE articles (
 );
 ```
 
-*Predictions* reads PostgreSQL. Install the extra part, then add the connection:
-
-```bash
-.venv/bin/pip install ".[predictions]"
-```
-
-```json
-"predictions_dsn": "postgresql://reader@localhost:5432/forecasts"
-```
-
-To keep the database password out of the file, leave it out of the address and start llamawatch with the environment variable `PREDICTIONS_DB_PASSWORD` set instead (for the background service, add a line `Environment=PREDICTIONS_DB_PASSWORD=...` under `[Service]`, or better, `EnvironmentFile=` pointing to a file only you can read). The table:
-
-```sql
-CREATE TABLE predictions (
-    id UUID PRIMARY KEY,
-    prediction_text TEXT,
-    domain TEXT,
-    geography TEXT,
-    timeframe TIMESTAMPTZ,
-    confidence_score NUMERIC,
-    verified BOOLEAN,
-    generated_at TIMESTAMPTZ,
-    brief TEXT,
-    reasoning TEXT
-);
-```
-
-If neither Intel feed is set, the Intel tab says so and the Knowledge view opens on Library.
+If the articles feed is not set, the Intel tab says so and the Knowledge view opens on Library.
 
 ### Chat attachments (PDF and Word)
 
@@ -636,7 +609,6 @@ python3 -m json.tool ~/.config/llamawatch/config.local.json > /dev/null && echo 
 | `widgets.config.library.chromadb_url` | ChromaDB for the Library tab | `"http://localhost:8000"` |
 | `hub_url`, `hub_api_key_path` | Document search service for the Library tab | `"http://localhost:8300"` |
 | `press_room_db` | SQLite articles file for Intel | `"~/data/articles.db"` |
-| `predictions_dsn` | PostgreSQL for Intel predictions | `"postgresql://reader@localhost:5432/forecasts"` |
 | `temp_log_path` | Temperature history file | `"~/logs/temp-monitor.jsonl"` |
 | `research.search.provider` | Research search engine: `searxng`, `brave`, `tavily`, `duckduckgo` | `"brave"` |
 | `research.search.fallback` | Backup engine (default `duckduckgo`) | `"duckduckgo"` |
@@ -651,7 +623,6 @@ python3 -m json.tool ~/.config/llamawatch/config.local.json > /dev/null && echo 
 | `LLAMAWATCH_PORT`, `LLAMAWATCH_HOST` | Override port and host |
 | `LLAMAWATCH_AUTH` | `true` or `false`, overrides the password switch |
 | `LLAMAWATCH_SECRET_KEY` | Keep the encryption key out of the config folder |
-| `PREDICTIONS_DB_PASSWORD` | Password for the predictions database |
 
 **Start-up options:** `--port 8500`, `--host 0.0.0.0`, `--no-auth` (turns sign-in off for this run only), `--sample FILE` (demo data).
 

@@ -400,7 +400,7 @@
           items: [
             { key: "views:command",   label: "Command",   desc: "Primary screen — live inference engine status, slot occupancy, system gauges, terminal, and background service health." },
             { key: "views:system",    label: "System",    desc: "Hardware monitoring — per-machine CPU, RAM, temperature and disk cards, Docker containers, and top CPU processes." },
-            { key: "views:knowledge", label: "Knowledge", desc: "Intelligence and data — article/news feed, a predictions feed, your RAG library, markdown docs browser, and file transfers." },
+            { key: "views:knowledge", label: "Knowledge", desc: "Intelligence and data — article/news feed, your RAG library, markdown docs browser, and file transfers." },
           ],
         },
         {
@@ -441,7 +441,6 @@
           note: "Sections within the Knowledge screen. Hide any section you don't have a data source for — empty sections just waste space.",
           items: [
             { key: "press_room",  label: "News / Articles", desc: "A scrollable feed of intelligence articles or news items. Needs a SQLite articles file set as press_room_db in config.local.json (see docs/SETUP.md)." },
-            { key: "predictions", label: "Predictions",     desc: "A timeline scatter chart of forecasts with confidence scores. Needs a PostgreSQL connection set as predictions_dsn in config.local.json (see docs/SETUP.md)." },
             { key: "library",     label: "Library",         desc: "Search your RAG vector knowledge base, browse collections, and view document chunks. Needs a ChromaDB URL in config.local.json (see docs/SETUP.md)." },
             { key: "docs",        label: "Docs",            desc: "Browse and copy markdown files from any path on your server or connected machines. Set the folders as docs_roots in config.local.json (see docs/SETUP.md)." },
             { key: "files",       label: "Files",           desc: "Upload files to the server inbox and download files that the server has staged for you. Works out of the box — no extra setup required." },

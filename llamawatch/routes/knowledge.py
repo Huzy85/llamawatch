@@ -1,5 +1,5 @@
-"""Knowledge endpoints: anomaly explain, library, web search, press room,
-predictions, and file transfer."""
+"""Knowledge endpoints: anomaly explain, library, web search, press room
+and file transfer."""
 
 import asyncio
 import json
@@ -355,61 +355,7 @@ async def knowledge_sources():
     hide the ones that would only ever be empty. Says nothing about the paths."""
     cfg = load_config()
     db = srv._pr_db()
-    return {"press_room": bool(db and db.exists()), "predictions": bool(cfg.get("predictions_dsn"))}
-
-
-# ── Predictions (optional PostgreSQL source) ──────────────────────────────────
-
-@router.get("/api/predictions")
-async def get_predictions(limit: int = 50):
-    """Return recent predictions from a configured PostgreSQL source.
-
-    Reads the full DSN (which may embed credentials) from the `predictions_dsn`
-    config key. When unset, the predictions panel is simply disabled — no
-    connection is attempted and no credentials live in source.
-    """
-    dsn = load_config().get("predictions_dsn")
-    if not dsn:
-        return {"predictions": [], "disabled": True}
-    pw = os.environ.get("PREDICTIONS_DB_PASSWORD")  # optional, no hardcoded fallback
-
-    def _fetch():
-        try:
-            import psycopg2
-            kwargs = {"connect_timeout": 4}
-            if pw:
-                kwargs["password"] = pw
-            conn = psycopg2.connect(dsn, **kwargs)
-            cur = conn.cursor()
-            cur.execute("""
-                SELECT id::text, prediction_text, domain, geography,
-                       timeframe, confidence_score, verified, generated_at,
-                       brief, reasoning
-                FROM predictions
-                ORDER BY generated_at DESC
-                LIMIT %s
-            """, (limit,))
-            rows = cur.fetchall()
-            conn.close()
-            result = []
-            for r in rows:
-                result.append({
-                    "id": r[0],
-                    "text": r[1],
-                    "domain": r[2] or "general",
-                    "geography": r[3] or "",
-                    "timeframe": r[4].isoformat() if r[4] else None,
-                    "confidence": float(r[5]) if r[5] is not None else None,
-                    "verified": r[6],
-                    "generated_at": r[7].isoformat() if r[7] else "",
-                    "brief": r[8] or "",
-                    "reasoning": r[9] or "",
-                })
-            return {"predictions": result}
-        except Exception as e:
-            return {"predictions": [], "error": str(e)}
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _fetch)
+    return {"press_room": bool(db and db.exists())}
 
 
 # ── File transfer (upload to inbox, download from share) ──────────────────────
