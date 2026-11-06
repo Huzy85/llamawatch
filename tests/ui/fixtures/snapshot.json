@@ -1066,6 +1066,16 @@
           "to": "node-b"
         }
       ]
+    },
+    "anomaly": {
+      "anomalies": [
+        {
+          "name": "high_cpu",
+          "message": "CPU at 94%",
+          "severity": "warning"
+        }
+      ],
+      "incident": null
     }
   },
   "rest": {

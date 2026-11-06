@@ -18,6 +18,12 @@ All notable changes to llamawatch are documented here.
   model is downloaded.
 
 ### Added
+- **Wait time in the top bar.** "First word" shows how long requests wait
+  for the first token: typical and slowest 5% (llama.cpp metrics).
+- **Alerts in the top bar.** High CPU, RAM or GPU, slow generation and
+  stopped services now show as a badge next to the clock.
+- **Backend test names the model.** Settings → Backends → Test now says
+  which model answered.
 - **Research replay bench** (`python -m llamawatch.research.replay`). Freezes
   the pages and quotes of finished research runs, then re-runs only the
   claim and checking steps on them, so a prompt or code change can be

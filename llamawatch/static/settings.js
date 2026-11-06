@@ -804,7 +804,8 @@
         });
         const data = await res.json();
         dot.className = "lw-health-dot " + (data.status === "ok" ? "lw-dot-green" : "lw-dot-red");
-        if (data.status !== "ok") LlamaWatch.toast(data.error || "Connection failed", "error");
+        if (data.status === "ok") LlamaWatch.toast("Connected" + (data.model ? ": " + data.model : ""), "success");
+        else LlamaWatch.toast(data.error || "Connection failed", "error");
       } catch (e) {
         dot.className = "lw-health-dot lw-dot-red";
         LlamaWatch.toast("Test failed: " + e.message, "error");

@@ -50,11 +50,15 @@
       <span class="tick-label">TOK/S</span>
       <span id="tick-tps"     class="tick-tps">—</span>
       <span class="tick-sep">·</span>
+      <span class="tick-label" title="Wait for the first word: typical / slowest 5%">FIRST WORD</span>
+      <span id="tick-wait"    class="tick-wait" title="Wait for the first word: typical / slowest 5%">—</span>
+      <span class="tick-sep">·</span>
       <span class="tick-label">GPU</span>
       <span id="tick-gpu"     class="tick-gpu">—</span>
     </div>
 
     <div id="top-right">
+      <div id="top-alert" class="top-alert" role="status" hidden></div>
       <div id="top-clock">--:--:--</div>
       <button id="top-fullscreen-btn" title="Toggle full screen" onclick="(()=>{const d=document;if(d.fullscreenElement){d.exitFullscreen();}else{d.documentElement.requestFullscreen&&d.documentElement.requestFullscreen();}})()">&#9974;</button>
       <button id="top-clearcache-btn" title="Clear cache and reload" onclick="(async()=>{try{const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)));const r=await navigator.serviceWorker?.getRegistrations();if(r)await Promise.all(r.map(x=>x.unregister()));}catch(e){}location.reload();})()">&#10226;</button>

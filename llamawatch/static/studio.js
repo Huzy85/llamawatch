@@ -1333,6 +1333,26 @@
       _buf["tps"] = d.history.slice(-MAX_POINTS);
     }
     drawSpark(document.getElementById("tps-spark"), get("tps"), "#2dd4bf");
+
+    const waitEl = document.getElementById("tick-wait");
+    if (waitEl) {
+      const fmt = (ms) => ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(1) + "s";
+      waitEl.textContent = d.ttft_p50 != null
+        ? fmt(d.ttft_p50) + (d.ttft_p95 != null ? " / " + fmt(d.ttft_p95) : "")
+        : (ttft != null ? fmt(ttft) : "—");
+    }
+  };
+
+  handlers["anomaly"] = function (d) {
+    const el = document.getElementById("top-alert");
+    if (!el) return;
+    const list = (d && d.anomalies) || [];
+    if (!list.length) { el.hidden = true; return; }
+    const msgs = list.map((a) => a.message);
+    el.textContent = "\u26a0 " + msgs.join(" · ");
+    el.title = msgs.join("\n");
+    el.classList.toggle("critical", list.some((a) => a.severity === "critical"));
+    el.hidden = false;
   };
 
   handlers["network"] = function (d) {
