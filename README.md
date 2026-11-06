@@ -254,7 +254,7 @@ python -m llamawatch --port 8400
 ### Running Tests
 
 ```bash
-python -m pytest -q          # unit and API tests (about 920)
+python -m pytest -q          # unit and API tests (about 950)
 ```
 
 Browser tests drive the real pages in headless Chromium against the demo data, at screen sizes from a phone to a 5120px ultrawide, and compare against reference screenshots in `tests/ui/reference/`:
@@ -279,6 +279,19 @@ The test suite covers:
 - **Infrastructure** — audit log (corrupt/CRLF files, chmod failure), request log (200-char truncation, multi-file ordering, write failure), topology, init CLI, connections registry (all six types, secret field coverage), widget genericisation, boards layout
 
 - **Browser** (`-m ui`) — page layout at nine screen sizes, side rail, carousel and resize, chat dock, fill and fit, every new page, and look checks against reference screenshots
+
+### Research Replay Bench
+
+Live research runs read different pages each time, so two runs cannot be compared. The replay bench freezes finished runs and re-runs only the claim and checking steps on the same pages, with any OpenAI-compatible model:
+
+```bash
+python -m llamawatch.research.replay freeze --runs ~/.local/share/llamawatch/research --to bench/fixtures
+python -m llamawatch.research.replay run --fixtures bench/fixtures --out bench/results \
+    --url http://127.0.0.1:8080 --model-id my-model --label before --repeats 3 --workers 2
+python -m llamawatch.research.replay compare --out bench/results before after
+```
+
+Each run reports claims kept, weakened and dropped, claims naming a model that is not on the cited page, and numbers missing from the cited quote. Compare labels on the same fixtures and repeats; totals from different fixtures mislead.
 
 ### Project Structure
 

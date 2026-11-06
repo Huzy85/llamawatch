@@ -7,7 +7,7 @@ steps that turn quotes into claims and check them. Change the claim or check
 code, replay the same fixtures a few times, and compare.
 
     # copy the newest run of each question into a fixture folder (once)
-    python -m llamawatch.research.replay freeze --runs ~/.local/share/llamawatch/research-eval \\
+    python -m llamawatch.research.replay freeze --runs ~/.local/share/llamawatch/research \\
         --to ~/research-bench/fixtures
 
     # replay every fixture 3 times with one model
@@ -53,7 +53,7 @@ def names(text: str) -> set[str]:
 def freeze(runs: Path, to: Path) -> list[str]:
     """Copy the newest finished run of each (question, model) into fixture folders."""
     best: dict[tuple[str, str], Path] = {}
-    for rj in runs.glob("**/runs/*/run.json"):
+    for rj in runs.glob("**/run.json"):
         d = rj.parent
         try:
             m = json.loads(rj.read_text())

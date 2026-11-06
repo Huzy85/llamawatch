@@ -4,6 +4,25 @@ All notable changes to llamawatch are documented here.
 
 ## Unreleased
 
+### Changed
+- **Research claim checking loses fewer good claims.** Each claim is matched
+  to the quote that fits it best before checking, and a claim that fails gets
+  one more check against a better-matching quote before it is dropped. The
+  checker now accepts a claim when any one of its quotes supports it, ignores
+  off-topic quotes, and no longer redoes the source's sums. Claims must keep
+  the source's currency and must not add the question's own conditions or
+  verdicts the source does not make. The app flags a claim whose currency sign
+  differs from its source. On the replay bench with a 35B local model, claims
+  weakened or dropped fell from 21% to 13%, and claims citing the wrong page
+  roughly halved. Everything runs on the model you pick; no extra checking
+  model is downloaded.
+
+### Added
+- **Research replay bench** (`python -m llamawatch.research.replay`). Freezes
+  the pages and quotes of finished research runs, then re-runs only the
+  claim and checking steps on them, so a prompt or code change can be
+  measured on the same input. See the README under Development.
+
 ### Removed
 - The Predictions panel and world map on the Knowledge page, with the
   `/api/predictions` route, the `predictions_dsn` setting and the

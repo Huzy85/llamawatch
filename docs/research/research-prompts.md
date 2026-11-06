@@ -144,6 +144,8 @@ Gaps that would change the answer if filled.
 
 ## Stage 4. Verify (use a different model, or a fresh context, from Stage 3)
 
+The shipped prompt is `VERIFY` in `llamawatch/research/prompts.py`. It judges each claim only against its own quotes, accepts a claim when any one quote supports it, and does not redo the source's sums. The app checks numbers and currency signs before the model sees the claim.
+
 ```
 You are a sceptical fact-checker. You did not write these claims. Your job is
 to find what is wrong with them.
