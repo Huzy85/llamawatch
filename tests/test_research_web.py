@@ -131,3 +131,85 @@ def test_fast_read_skips_browser(monkeypatch):
     got.clear()
     r.read("https://example.com/b")
     assert got == [("fetch", 20), ("browser", 0)]
+
+
+def test_searxng_asks_named_engine_when_default_finds_little(monkeypatch):
+    from llamawatch.research import web
+    calls = []
+
+    def fake(self, q, n, engines=""):
+        calls.append(engines)
+        if engines == "yandex":
+            return [web.SearchHit(f"https://e{i}.example/vram", "VRAM 100B models", "vram 100b models") for i in range(3)]
+        return []
+    monkeypatch.setattr(web.Searcher, "_searxng", fake)
+    s = web.Searcher({"searxng_url": "http://x", "fallback": ""})
+    assert len(s.search("vram 100b models")) == 3 and calls == ["", "yandex"]
+
+
+BING_MD = """1,460 results
+
+1. [Global web iconexample.orghttps://example.org › vram](https://www.bing.com/ck/a?!&&p=1&u=a1aHR0cHM6Ly9leGFtcGxlLm9yZy92cmFtLTEwMGI&ntb=1)[VRAM for 100B models explained](https://www.bing.com/ck/a?!&&p=1&u=a1aHR0cHM6Ly9leGFtcGxlLm9yZy92cmFtLTEwMGI&ntb=1)Aug 4, 2026 · A 100B model at Q4 needs about 60 GB of VRAM …
+2. [Videos of vram](https://www.bing.com/ck/a?!&&p=2&u=a1L3ZpZGVvcy9zZWFyY2g&ntb=1)
+"""
+
+
+def test_bing_markdown_decodes_redirects():
+    from llamawatch.research.web import _parse_bing_markdown
+    hits = _parse_bing_markdown(BING_MD, 8)
+    assert [h.url for h in hits] == ["https://example.org/vram-100b"]
+    assert hits[0].title == "VRAM for 100B models explained" and "60 GB" in hits[0].snippet
+
+
+class _FakeFantoma:
+    def __init__(self, md_by_host, start_status=200):
+        self.md, self.start_status, self.calls = md_by_host, start_status, []
+
+    def __call__(self, *a, **kw):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def post(self, url, json=None):
+        import httpx
+        self.calls.append(url.rsplit("/", 1)[1])
+        if url.endswith("/start"):
+            return httpx.Response(self.start_status, json={}, request=httpx.Request("POST", url))
+        if url.endswith("/read"):
+            md = next((v for k, v in self.md.items() if k in json["url"]), "")
+            return httpx.Response(200, json={"success": True, "markdown": md}, request=httpx.Request("POST", url))
+        return httpx.Response(200, json={"status": "stopped"}, request=httpx.Request("POST", url))
+
+
+def _browser_searcher(monkeypatch, fake):
+    from llamawatch.research import web
+    monkeypatch.setattr(web.Searcher, "_run", lambda self, *a, **k: [])
+    monkeypatch.setattr(web.httpx, "Client", fake)
+    return web.Searcher({"searxng_url": "http://x", "fallback": "", "fantoma": {"url": "http://f", "api_key": "k"}})
+
+
+def test_browser_search_is_last_resort_and_always_stops(monkeypatch):
+    fake = _FakeFantoma({"bing.com": BING_MD.replace("100B", "100b models vram")})
+    s = _browser_searcher(monkeypatch, fake)
+    hits = s.search("vram 100b models")
+    assert hits and hits[0].url == "https://example.org/vram-100b"
+    assert fake.calls == ["start", "read", "read", "stop"]          # ddg empty, then bing, then closed
+    assert s.fantoma_calls == 1
+
+
+def test_browser_search_skips_when_busy(monkeypatch):
+    fake = _FakeFantoma({}, start_status=409)
+    s = _browser_searcher(monkeypatch, fake)
+    assert s.search("vram 100b models") == [] and fake.calls == ["start"]
+    assert any("busy" in h for h in s.health)
+
+
+def test_browser_search_not_used_without_config(monkeypatch):
+    from llamawatch.research import web
+    monkeypatch.setattr(web.Searcher, "_run", lambda self, *a, **k: [])
+    s = web.Searcher({"searxng_url": "http://x", "fallback": ""})
+    assert s.search("vram 100b models") == [] and s.fantoma_calls == 0

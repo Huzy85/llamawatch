@@ -27,49 +27,88 @@ SHAPES = {
     "general": "a general research report: the answer, the evidence, and what is still unsettled",
 }
 
-SCOPE = """You are planning a research job. Do not answer the question yet.
+# Planning is four small steps (FRAME, OPTIONS, SUBQ, SEARCHES), each with one
+# job, so a 4B model can follow every instruction. One prompt asking for nine
+# sections at once was followed by a 35B model and skipped in parts by small models.
+
+FRAME = """Read a research question carefully. Do not answer it.
 
 Question: {question}
-Depth: {depth}
-Today: {today}
 Extra context from the user: {context}
+Today: {today}
 
-What a web search shows today (titles and snippets only; they may be wrong, but they show which products, people, studies and options exist right now, which your memory may not know):
-{scan}
-
-Write the plan in Markdown with exactly these sections.
+Reply in Markdown with exactly these four sections and nothing else.
 
 ## Restated question
-One or two sentences. Make hidden assumptions explicit (country, time period, budget, who is asking).
+One or two sentences. Say who is asking, where, when and on what budget, if the question implies it.
 
 ## Report type
 One word from: buying, comparison, howto, factcheck, explainer, general.
 
 ## Limits
-Hard limits stated in the question or the context: budget, place, date, size, must-haves, must-nots. One bullet each, using the question's own words and numbers. Only what the question or context states: not today's date, not general needs. Write "none" if the question sets no limits.
+Hard limits the question or context states: budget, place, date, size, must-haves, must-nots. One bullet each, in the question's own words and numbers. Write "none" if there are none.
 
-## Unclear points
-Anything that would change the research if read differently, and which reading you will use. Write "none" if nothing is unclear.
+## Subject
+The topic in 2 to 5 plain words, as you would type it into a search engine. Example: "robot vacuum pet hair"."""
 
-## Perspectives
-3 to 5 kinds of people who care about this question, one line each with what they would want to know.
+OPTIONS = """List every kind of answer to a research question, before anyone researches it. Do not pick one.
 
-## Sub-questions
-Exactly {n}. Together they cover the whole question without overlapping. Cover the perspectives above. Write each one like this:
-### T1: <the sub-question>
-Complete answer: <the facts or numbers a full answer needs>
-Searches: <short web search> | <another> | <another>
+Question: {question}
+Limits:
+{limits}
+Today: {today}
 
-## Known techniques
-Bullet list of methods, tools or settings an expert would expect the research to cover. Write "none" only if you are sure.
+Web search results from today (they show what exists now, which your memory may not know):
+{scan}
+
+Reply in Markdown with exactly these three sections.
+
+## Option types
+Every different kind of solution or answer, one bullet each, written as "<type>: <one line on what it is>". Think wide: new and used, cheap and expensive, common and unusual, and any type the search results show. For a fact-check, list the possible verdicts and where the evidence would come from. 3 to 7 bullets.
 
 ## Landscape
-Bullet list of the options, products, companies, studies or communities to compare in the report. Include the ones the search results above name, not only the ones you remember.
+Named things a person could actually choose, one bullet each, written as "<exact name>: <which option type>". Use the full model or product name, for example "Mac Studio M4 Max 128GB", not just the maker. For a fact-check or explainer, name the studies or official bodies instead. Do not list websites, blogs, authors or shops that wrote the search results. Include every fitting name in the search results above. Write "none" if there are none.
+
+## Known techniques
+Methods, tools or settings an expert would expect the research to cover, one bullet each. Write "none" if there are none."""
+
+SUBQ = """Split a research question into {n} sub-questions for a team of researchers.
+
+Question: {question}
+Limits:
+{limits}
+Kinds of answer to cover:
+{options}
+
+Rules for the sub-questions:
+- Together they cover the whole question. They do not overlap.
+- If there is more than one kind of answer, one sub-question compares those kinds against the limits.
+- Each one can be answered from web pages.
+
+Reply in Markdown with exactly these two sections.
+
+## Sub-questions
+Write each one like this:
+### T1: <the sub-question>
+Complete answer: <the facts or numbers a full answer needs>
 
 ## Done means
-Bullet list: what the final report must contain to count as answered.
+Bullet list: what the final report must contain to count as answered."""
 
-{rules}"""
+SEARCHES = """Write web searches for one research sub-question.
+
+Main question: {question}
+Sub-question: {task}
+A complete answer needs: {needed}
+{tried}
+Write exactly 3 searches, one per line, nothing else.
+- 3 to 8 plain words each, the way a person types into a search engine.
+- No quotation marks, no "site:", no year unless the question is about a year.
+- Each search looks for a different thing: one for measured facts or numbers, one for the maker, regulator or original study, one for problems or criticism."""
+
+TRIED = """These searches found nothing useful, so write different, broader ones:
+{searches}
+"""
 
 EXTRACT = """You are reading one web page for a research team.
 

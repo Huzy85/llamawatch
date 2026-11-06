@@ -16,11 +16,13 @@ no paywalls.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import html as html_lib
 import io
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -189,6 +191,39 @@ def _parse_ddg_markdown(md: str, n: int) -> list[SearchHit]:
     return out
 
 
+def _bing_target(link: str) -> str:
+    m = re.search(r"[?&]u=a1([^&)]+)", link)
+    if m:                                               # bing.com/ck/a redirect
+        try:
+            link = base64.urlsafe_b64decode(m.group(1) + "==").decode("utf-8", "replace")
+        except ValueError:
+            return ""
+    if not link.startswith("http") or re.search(r"(bing|microsoft|msn)\.com", host(link)):
+        return ""
+    return link
+
+
+def _parse_bing_markdown(md: str, n: int) -> list[SearchHit]:
+    """Bing results as a browser renders them: numbered lines, each holding a
+    favicon link, a title link and the snippet, all through redirects."""
+    out, seen = [], set()
+    for line in re.findall(r"^\d+\.\s+(.+)$", md or "", re.M):
+        links = re.findall(r"\[([^\[\]]*)\]\((\S+?)\)", line)
+        url = next((u for u in (_bing_target(l) for _, l in links) if u), "")
+        if not url or url in seen:
+            continue
+        names = [re.sub(r"\*\*", "", t).strip() for t, l in links
+                 if _bing_target(l) == url and "web icon" not in t and not t.startswith("**")]
+        snippet = re.sub(r"\*\*", "", re.sub(r"\[[^\[\]]*\]\(\S+?\)", " ", line)).strip(" ·…")
+        seen.add(url)
+        title = max(names, key=len) if names else url
+        title = re.sub(rf"^(www\.)?{re.escape(host(url))}", "", title).strip() or title
+        out.append(SearchHit(url, title, snippet[:400], "bing"))
+        if len(out) >= n:
+            break
+    return out
+
+
 class Searcher:
     """SearXNG by default (free, no key), Brave or Tavily with a key.
 
@@ -205,6 +240,7 @@ class Searcher:
         self.count = 0
         self.errors = 0
         self.fallbacks = 0
+        self.fantoma_calls = self.fantoma_fails = self.fantoma_hits = 0
         self.health: list[str] = []      # engine problems seen, shown in the report
 
     def search(self, query: str, n: int = 8) -> list[SearchHit]:
@@ -212,14 +248,95 @@ class Searcher:
         terms = key_terms(query)
         hits = self._run(self.provider, query, n)
         good = [h for h in hits if relevance(h, terms) >= 0.5]
+        # SearXNG behind a VPN loses most engines to blocks; some still answer
+        # when asked by name even if they are off by default (2026-11: yandex).
+        if len(good) < 3 and self.provider == "searxng":
+            seen = {h.url for h in good}
+            for eng in self.cfg.get("searxng_fallback_engines", ["yandex"]):
+                more = [h for h in self._run("searxng", query, n, engines=eng)
+                        if relevance(h, terms) >= 0.5 and h.url not in seen]
+                good += more
+                seen |= {h.url for h in more}
+                if len(good) >= 3:
+                    break
         if len(good) < 3 and self.fallback and self.fallback != self.provider:
             self.fallbacks += 1
             more = [h for h in self._run(self.fallback, query, n) if relevance(h, terms) >= 0.5]
             seen = {h.url for h in good}
             good += [h for h in more if h.url not in seen]
+        # last resort: a real browser (Fantoma) gets past the blocks that stop
+        # the plain requests above. Slow (5-15 s), so only when still short.
+        if len(good) < 3 and self._fantoma_ready():
+            seen = {h.url for h in good}
+            more = [h for h in self._fantoma_search(query, n) if relevance(h, terms) >= 0.5]
+            good += [h for h in more if h.url not in seen]
         return good
 
-    def _run(self, provider: str, query: str, n: int) -> list[SearchHit]:
+    # Fantoma runs one browser session at a time and is shared with other tools.
+    _fantoma_lock = threading.Lock()
+
+    def _fantoma_ready(self) -> bool:
+        f = self.cfg.get("fantoma") or {}
+        return bool(f.get("url")) and self.fantoma_calls < int(f.get("max_per_run", 12)) \
+            and self.fantoma_fails < 2
+
+    def _fantoma_key(self) -> str:
+        f = self.cfg.get("fantoma") or {}
+        key = f.get("api_key") or os.environ.get("FANTOMA_API_KEY", "")
+        path = os.path.expanduser(f.get("api_key_file") or "~/.config/fantoma/api.env")
+        if not key and os.path.exists(path):
+            for line in open(path):
+                if line.startswith("FANTOMA_API_KEY="):
+                    key = line.split("=", 1)[1].strip()
+        return key
+
+    def _fantoma_search(self, q: str, n: int) -> list[SearchHit]:
+        self.fantoma_calls += 1
+        base = self.cfg["fantoma"]["url"].rstrip("/")
+        headers = {"X-API-Key": self._fantoma_key()}
+        pages = [("https://html.duckduckgo.com/html/?" + urlencode({"q": q}), _parse_ddg_markdown),
+                 ("https://www.bing.com/search?" + urlencode({"q": q}), _parse_bing_markdown)]
+        out: list[SearchHit] = []
+        with Searcher._fantoma_lock, httpx.Client(timeout=60, headers=headers) as c:
+            try:
+                r = c.post(f"{base}/start", json={})
+                if r.status_code == 409:
+                    self._note("fantoma: busy with another job, skipped")
+                    return []
+                r.raise_for_status()
+            except Exception as e:
+                self.fantoma_fails += 1
+                self._note(f"fantoma: {e}")
+                return []
+            try:
+                for url, parse in pages:
+                    try:
+                        d = c.post(f"{base}/read", json={"url": url, "main_only": False,
+                                                         "max_chars": 30000}).json()
+                    except Exception as e:
+                        self._note(f"fantoma read: {e}")
+                        continue
+                    have = {h.url for h in out}
+                    out += [h for h in parse(d.get("markdown") or "", n) if h.url not in have]
+                    if len(out) >= 3:
+                        break
+            finally:
+                try:
+                    c.post(f"{base}/stop", json={})
+                except Exception as e:
+                    self._note(f"fantoma stop: {e}")
+        if out:
+            self.fantoma_hits += 1
+        return out[:n]
+
+    def _run(self, provider: str, query: str, n: int, engines: str = "") -> list[SearchHit]:
+        if engines:
+            try:
+                return self._searxng(query, n, engines)
+            except Exception as e:
+                self.errors += 1
+                self._note(f"searxng {engines}: {e}")
+                return []
         fn = {"searxng": self._searxng, "brave": self._brave, "tavily": self._tavily,
               "duckduckgo": self._ddg}.get(provider, self._searxng)
         try:
@@ -234,11 +351,12 @@ class Searcher:
         if msg not in self.health and len(self.health) < 20:
             self.health.append(msg)
 
-    def _searxng(self, q, n):
+    def _searxng(self, q, n, engines: str = ""):
         base = (self.cfg.get("searxng_url") or "").rstrip("/")
         if not base:
             raise RuntimeError("no SearXNG address set")
-        r = httpx.get(f"{base}/search", params={"q": q, "format": "json"}, timeout=15)
+        params = {"q": q, "format": "json", **({"engines": engines} if engines else {})}
+        r = httpx.get(f"{base}/search", params=params, timeout=15)
         r.raise_for_status()
         d = r.json()
         for eng, why in d.get("unresponsive_engines") or []:

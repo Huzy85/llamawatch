@@ -59,6 +59,7 @@ class Claim:
     check_note: str = ""
     corrected: str = ""
     counter: str = ""            # search the checker suggested against this claim
+    rematched: str = ""          # evidence ids the app swapped in as a better match
 
 
 class RunStore:

@@ -63,6 +63,7 @@ def clean_queries(raw) -> list[str]:
     for q in raw:
         q = _LABEL.sub("", (q or "").strip().strip('"*').strip())
         q = _LEAD.sub("", q).strip(' "*.:')
+        q = re.sub(r'["\u201c\u201d]', "", q)        # exact-phrase quotes find almost nothing
         if not q or _ECHO.search(q) or len(q.split()) < 2:
             continue
         q = " ".join(q.split()[:14])
@@ -116,10 +117,41 @@ class Task:
     pages: int = 0
 
 
-def numbers(text: str) -> set[str]:
-    """Numbers that carry meaning: skip 1-digit list counters and years alone."""
+# Model and product codes: "RTX 4090", "H100", "M4", "A6000", "7950X". They are names, not
+# figures, so the number check skips them and the source check looks for them on the cited page.
+_NAME = re.compile(r"\b[A-Z]{2,5}[ -]\d{2,5}[A-Za-z]{0,3}\b|\b[A-Z]{1,5}-?\d{1,5}[A-Za-z]{0,2}\b|\b\d{3,5}[A-Z]{1,2}\b")
+_NOT_NAME = {"uk", "us", "eu", "gbp", "usd", "eur", "ad", "bc", "q", "fp", "cpu", "gpu", "ram",
+             "vram", "tdp", "pcie", "ddr", "usb", "hdmi", "wifi", "covid"}
+_UNITS = {"gb", "tb", "mb", "kb", "w", "v", "mah", "hz", "k", "m", "b", "p", "fps", "ms", "s"}
+
+
+def names(text: str) -> set[str]:
+    """Model and product codes in a text, lower case, spaces and hyphens removed."""
     out = set()
-    for m in _NUM.findall(text or ""):
+    for m in _NAME.finditer(text or ""):
+        tok = m.group(0)
+        letters = re.match(r"[A-Za-z]+", tok)
+        if letters and letters.group(0).lower() in _NOT_NAME:
+            continue
+        tail = re.search(r"[A-Za-z]+$", tok)
+        if tok[0].isdigit() and tail and tail.group(0).lower() in _UNITS:
+            continue
+        out.add(re.sub(r"[ -]", "", tok.lower()))
+    return out
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"[ -]", "", (text or "").lower())
+
+
+def numbers(text: str) -> set[str]:
+    """Numbers that carry meaning: skip 1-digit list counters and model codes like RTX 4090."""
+    out = set()
+    text = text or ""
+    spans = [m.span() for m in _NAME.finditer(text) if names(m.group(0))]
+    for a, b in reversed(spans):
+        text = text[:a] + " " + text[b:]
+    for m in _NUM.findall(text):
         n = m.replace(",", "")
         if len(n.replace(".", "")) >= 2 or "." in n:
             out.add(n)
@@ -130,6 +162,25 @@ def grounded(nums: set[str], text: str) -> set[str]:
     """Numbers from nums that do not appear in text."""
     hay = {m.replace(",", "") for m in _NUM.findall(text or "")}
     return {n for n in nums if n not in hay}
+
+
+_NOT_OPTION = re.compile(r"\b(source|blog|website|publisher|author|creator|guide|guides|article|"
+                         r"forum|reddit|youtube|newsletter|resource|review site|shop|retailer|provider|platform|"
+                         r"hosting|manufacturer|maker|referenced|mentioned)\b", re.I)
+
+
+def option_name(line: str) -> str:
+    """The name from a Landscape bullet, or "" when it is not something to
+    choose: a website, an author, a publisher of the search results."""
+    name, _, what = line.partition(":")
+    name = name.split("(")[0].strip(" *\"'")
+    if not name or name.lower() in ("none", "n/a") or not 1 <= len(name.split()) <= 6:
+        return ""
+    if re.search(r"\.(com|co\.uk|org|net|io|ai|blog|it|de|uk|dev)\b|/|www\.", name, re.I):
+        return ""
+    if _NOT_OPTION.search(what.split(".")[0][:80]) and not re.search(r"\d", name):
+        return ""
+    return name
 
 
 class ResearchRun:
@@ -163,8 +214,9 @@ class ResearchRun:
         self.gaps: list[str] = []
         self.reranker = reranker
         # scan: search the web before planning. one_shot: "auto" (by model size), True or False
-        self.opts = {"scan": True, "one_shot": "auto", **(options or {})}
+        self.opts = {"scan": True, "one_shot": "auto", "group_quotes": False, **(options or {})}
         self.scan_text = ""
+        self.subject = ""
         self.uncovered: list[str] = []
         self.write_mode = ""
 
@@ -224,8 +276,7 @@ class ResearchRun:
                             started=time.strftime("%Y-%m-%d %H:%M"), cap=self.model.cap)
         status = "done"
         try:
-            self.scan()
-            self.scope()
+            self.scope()           # runs the web scan between its first two steps
             self.gather_all(self.tasks)
             self.build_claims(self.tasks)
             self.verify(list(self.store.claims.values()))
@@ -256,7 +307,8 @@ class ResearchRun:
                             calls=u.calls, tokens=u.tokens_in + u.tokens_out,
                             tokens_in=u.tokens_in, tokens_out=u.tokens_out,
                             cost=round(u.cost, 4), by_stage=u.by_stage, stats=self.stats,
-                            search_health=self.searcher.health, finished=time.strftime("%Y-%m-%d %H:%M"))
+                            search_health=self.searcher.health,
+                            browser_searches=getattr(self.searcher, "fantoma_calls", 0), finished=time.strftime("%Y-%m-%d %H:%M"))
         self.emit("run", f"Finished: {status}", status=status)
         return report
 
@@ -299,7 +351,7 @@ class ResearchRun:
             return
         self.emit("scope", "Searching the web before planning")
         hits = []
-        for qy in (self.q, f"{self._topic()} options compared"):
+        for qy in (self.q, f"{self._topic()} options compared", f"best {self._topic()}"):
             hits += self.searcher.search(qy, n=10)
             self.stats["searches"] += 1
         hits = rank_hits(hits, set())[:14]
@@ -309,52 +361,88 @@ class ResearchRun:
         self.store.write("scan.md", self.scan_text)
 
     def scope(self):
-        self.emit("scope", "Planning the research")
-        md = self._ask(self.model, P.SCOPE, "scope", max_tokens=2500, question=self.q,
-                       depth=self.d["label"], context=self.context, n=self.d["tasks"],
-                       scan=untrusted("search results", self.scan_text) if self.scan_text
-                       else "- no search results (search was off or failed)")
-        self.store.write("plan.md", md)
-        sec = sections(md)
+        """Four small planning calls, one job each (prompts FRAME, OPTIONS,
+        SUBQ, SEARCHES). The app joins the answers into plan.md."""
+        self.emit("scope", "Planning the research: reading the question")
+        frame = self._ask(self.model, P.FRAME, "scope", max_tokens=700, question=self.q,
+                          context=self.context)
+        sec = sections(frame)
         kind = (sec.get("report type", "").split() or ["general"])[0].strip(".*").lower()
         self.shape = kind if kind in P.SHAPES else "general"
+        subject = clean_queries([sec.get("subject", "").splitlines()[0] if sec.get("subject") else ""])
+        self.subject = subject[0] if subject and len(subject[0].split()) <= 8 else ""
         self.plan = {
             "restated": sec.get("restated question", ""),
-            "techniques": bullets(sec.get("known techniques", "")),
-            "landscape": bullets(sec.get("landscape", "")),
-            "done": bullets(sec.get("done means", "")),
-            "perspectives": bullets(sec.get("perspectives", "")),
             "limits": [b for b in bullets(sec.get("limits", ""))
                        if b.split(":")[-1].strip(" .*").lower() not in ("none", "n/a", "")],
         }
+        limits = "\n".join(f"- {x}" for x in self.plan["limits"]) or "- none"
+        self.scan()      # after FRAME, so the extra searches use the model's subject words
+
+        self.emit("scope", "Planning the research: listing the kinds of answer")
+        opts = self._ask(self.model, P.OPTIONS, "scope", max_tokens=900, question=self.q,
+                         limits=limits,
+                         scan=untrusted("search results", self.scan_text) if self.scan_text
+                         else "- no search results (search was off or failed)")
+        sec = sections(opts)
+        self.plan["options"] = bullets(sec.get("option types", ""))[:7]
+        self.plan["landscape"] = bullets(sec.get("landscape", ""))
+        self.plan["techniques"] = bullets(sec.get("known techniques", ""))
+
+        self.emit("scope", "Planning the research: splitting it into sub-questions")
+        sub = self._ask(self.model, P.SUBQ, "scope", max_tokens=900, question=self.q, n=self.d["tasks"],
+                        limits=limits,
+                        options="\n".join(f"- {x}" for x in self.plan["options"]) or "- one kind only")
+        sec = sections(sub)
+        self.plan["done"] = bullets(sec.get("done means", ""))
         for m in re.finditer(r"^###\s*T?(\d+)\s*[:.)-]\s*(.+?)\s*$(.*?)(?=^###|^## |\Z)",
                              sec.get("sub-questions", ""), re.M | re.S):
             body = m.group(3)
-            searches = clean_queries(field_value(body, "Searches").split("|"))
             self.tasks.append(Task(id=f"T{len(self.tasks) + 1}", question=m.group(2).strip(),
                                    needed=field_value(body, "Complete answer"),
-                                   searches=searches[:3] or [m.group(2).strip()]))
+                                   searches=clean_queries(field_value(body, "Searches").split("|"))[:3]))
         if not self.tasks:                       # the model ignored the format
-            self.tasks = [Task(id="T1", question=self.q, needed="a direct answer with sources",
-                               searches=[self.q])]
+            self.tasks = [Task(id="T1", question=self.q, needed="a direct answer with sources")]
         self.tasks = self.tasks[:self.d["tasks"] + 1]
-        # landscape gets its own searches if the plan named anyone
-        if self.plan["landscape"] and len(self.tasks) < self.d["tasks"] + 1:
-            names = ", ".join(x.split(":")[0].split("(")[0].strip(" *") for x in self.plan["landscape"][:4])
+        # named options get their own sub-question, searched by name alone
+        names = [n for n in (option_name(x) for x in self.plan["landscape"]) if n][:4]
+        if names and len(self.tasks) < self.d["tasks"] + 1:
             self.tasks.append(Task(id=f"T{len(self.tasks) + 1}",
-                                   question=f"How do others working on this compare: {names}?",
+                                   question=f"How do these compare: {', '.join(names)}?",
                                    needed="what each one offers, measured results, price or cost",
-                                   searches=[f"{n.strip()} {self._topic()}" for n in names.split(",")[:3]]))
+                                   searches=clean_queries([f"{n} review" for n in names[:3]])))
+
+        self.emit("scope", "Planning the research: writing the searches")
+        self._par(self.write_searches, [t for t in self.tasks if not t.searches], self._wide(self.tasks))
+        self.store.write("plan.md", "\n\n".join(x for x in (frame, opts, sub) if x) + "\n\n## Searches\n" +
+                         "\n".join(f"- {t.id}: {' | '.join(t.searches)}" for t in self.tasks))
         self.store.set_meta(shape=self.shape, tasks=[t.question for t in self.tasks],
-                            limits=self.plan["limits"])
+                            limits=self.plan["limits"], options=self.plan["options"])
         self.emit("scope", f"{len(self.tasks)} sub-questions, report type {self.shape}",
                   tasks=[t.question for t in self.tasks])
 
+    def write_searches(self, t: Task, tried: list[str] | None = None):
+        """One small call per sub-question. Falls back to the sub-question itself."""
+        out = self._ask(self.model, P.SEARCHES, "searches", max_tokens=200, question=self.q,
+                        task=t.question, needed=t.needed or "a direct answer",
+                        tried=P.TRIED.format(searches="\n".join(f"- {s}" for s in tried)) if tried else "")
+        qs = [q for q in clean_queries(bullets(out) or out.splitlines())
+              if q.lower() not in (x.lower() for x in (tried or []))]
+        t.searches = qs[:3] or ([] if tried else clean_queries([t.question]) or [t.question])
+
     def _topic(self) -> str:
-        return " ".join(key_terms(self.q)[:4])
+        return getattr(self, "subject", "") or " ".join(key_terms(self.q)[:4])
 
     # ── 2. gather ────────────────────────────────────────────────────
     def gather_all(self, tasks: list[Task], rounds: int | None = None):
+        def one_round(t):
+            try:
+                self.gather(t, 1)
+            except (Cancelled, BudgetSpent):
+                raise
+            except ModelError as e:
+                self.emit("gather", f"{t.id}: model error, moving on ({e})", level="warn")
+
         def one(t):
             try:
                 self.gather(t, rounds or self.d["rounds"])
@@ -365,6 +453,16 @@ class ResearchRun:
         # Quick runs every sub-question at once: two waves of searching and
         # reading was most of the gap between 3 minutes and 6 on Gemma.
         self._par(one, tasks, self._wide(tasks))
+        # gate: a sub-question that read no page is not answered. Try once more
+        # with new, broader searches instead of writing it up from nothing.
+        empty = [t for t in tasks if t.pages == 0]
+        for t in empty:
+            self.emit("gather", f"{t.id}: no page found, trying different searches", task=t.id)
+            self.write_searches(t, tried=t.done)
+        empty = [t for t in empty if t.searches]
+        if empty:
+            self.stats["rescued"] = self.stats.get("rescued", 0) + len(empty)
+            self._par(lambda t: one_round(t), empty, self._wide(empty))
 
     def _claim_url(self, url: str) -> bool:
         with self._seen_lock:
@@ -496,6 +594,8 @@ class ResearchRun:
             self.emit("extract", f"{t.id}: {kept} quote{'s' if kept != 1 else ''} from {host(rec.url)}", task=t.id)
 
     def _evidence_lines(self, ids, with_quote=False, limit=40) -> str:
+        if with_quote and self.opts.get("group_quotes"):
+            return self._evidence_by_page(list(ids)[:limit])
         lines = []
         for eid in list(ids)[:limit]:
             e = self.store.evidence[eid]
@@ -505,6 +605,64 @@ class ResearchRun:
                 line += f'\n  Quote: "{e.quote[:400]}"'
             lines.append(line)
         return "\n".join(lines) or "- none yet"
+
+    def _evidence_by_page(self, ids) -> str:
+        """Quotes grouped under the page they came from, so a claim about one product
+        is not pinned to a quote from another product's page."""
+        groups: dict[str, list] = {}
+        for eid in ids:
+            e = self.store.evidence[eid]
+            groups.setdefault(e.page_id, []).append(e)
+        out = []
+        for pid, evs in groups.items():
+            p = self.store.pages[pid]
+            title = (p.title or "untitled").replace("\n", " ")[:120]
+            out.append(f"Page: {title}")
+            for e in evs:
+                out.append(f"- {e.id} ({host(p.url)}, {p.kind}, {p.published or 'undated'}): {e.summary}"
+                           f'\n  Quote: "{e.quote[:400]}"')
+            out.append("")
+        return "\n".join(out).strip() or "- none yet"
+
+    def _hay(self, eid: str) -> str:
+        e = self.store.evidence[eid]
+        p = self.store.pages[e.page_id]
+        return " ".join((e.quote, e.summary, p.title or "", p.url))
+
+    def _fit_score(self, text: str, eid: str) -> float:
+        """How well one quote matches a claim: shared key words, and every model code
+        in the claim must be on the quote's page. Kept in code (no extra model) so it
+        runs the same on any machine."""
+        hay = self._hay(eid)
+        flat = _flat(hay)
+        if any(n not in flat for n in names(text)):
+            return 0.0
+        terms = set(key_terms(text))
+        if not terms:
+            return 0.0
+        words = set(key_terms(hay))
+        nums = numbers(text)
+        num_hit = (len(nums) - len(grounded(nums, self.store.evidence[eid].quote))) / len(nums) if nums else 0
+        return len(terms & words) / len(terms) + 0.5 * num_hit
+
+    def rematch(self, c: Claim, exclude: set[str] = frozenset(), margin: float = 0.25) -> bool:
+        """Re-pin a claim to better quotes. A quote is swapped in when its page names
+        the claim's product and the cited one does not, or when it fits clearly
+        better. Returns True if the evidence changed."""
+        cited = [e for e in c.evidence if e in self.store.evidence]
+        text = c.corrected or c.text
+        scores = {e: self._fit_score(text, e) for e in cited}
+        best_cited = max(scores.values(), default=0.0)
+        pool = [e.id for e in self.store.evidence.values()
+                if e.id not in scores and e.id not in exclude and e.task != "counter"]
+        ranked = sorted(((self._fit_score(text, e), e) for e in pool), reverse=True)
+        better = [e for s, e in ranked[:2] if s > 0 and s >= best_cited + margin]
+        if not better:
+            return False
+        keep = [e for e in cited if scores[e] > 0]
+        c.evidence = list(dict.fromkeys(better + keep))
+        c.rematched = (c.rematched + " " if getattr(c, "rematched", "") else "") + "+".join(better)
+        return True
 
     def reflect(self, t: Task) -> tuple[list[str], bool]:
         ids = [e.id for e in self.store.evidence.values() if e.task == t.id]
@@ -560,6 +718,9 @@ class ResearchRun:
                 twin.evidence = list(dict.fromkeys(twin.evidence + c.evidence))
                 continue
             claims.append(c)
+        moved = sum(1 for c in claims if not c.check and self.rematch(c))
+        if moved:
+            self.emit("claims", f"Moved {moved} claim{'s' if moved != 1 else ''} to a quote that fits better")
         for i, c in enumerate(claims, 1):
             c.id = c.id or f"C{i}"
             c.strength = self.strength(c)
@@ -585,6 +746,27 @@ class ResearchRun:
         if not todo:
             return
         self.emit("verify", f"Checking {len(todo)} claims against their sources")
+        self._judge(todo)
+        # second chance: a claim that failed may have been pinned to the wrong quote.
+        # Move it to the best other quote and check once more before giving up.
+        retry = []
+        for c in todo:
+            if c.check in ("dropped", "weakened"):
+                before = list(c.evidence)
+                if self.rematch(c, exclude=set(before), margin=0.0):
+                    c.check, c.check_note, c.corrected = "", "", ""
+                    retry.append((c, before))
+        if retry:
+            self.emit("verify", f"Re-checking {len(retry)} claims against a better-matching quote")
+            self._judge([c for c, _ in retry])
+            for c, before in retry:
+                if c.check not in ("confirmed", "corrected"):
+                    c.evidence = before
+        self.store.save_claims()
+        n = {k: sum(1 for c in todo if c.check == k) for k in ("confirmed", "corrected", "weakened", "dropped")}
+        self.emit("verify", " / ".join(f"{v} {k}" for k, v in n.items()), **n)
+
+    def _judge(self, todo: list[Claim]):
         # free check: numbers in the claim must be in its quotes
         for c in todo:
             quotes = " ".join(self.store.evidence[e].quote for e in c.evidence)
@@ -631,9 +813,6 @@ class ResearchRun:
                 else:
                     c.check = "weakened"
                     c.check_note = "; ".join(x for x in (c.check_note, why) if x)
-        self.store.save_claims()
-        n = {k: sum(1 for c in todo if c.check == k) for k in ("confirmed", "corrected", "weakened", "dropped")}
-        self.emit("verify", " / ".join(f"{v} {k}" for k, v in n.items()), **n)
 
     def counter_checks(self):
         """Search once against the claims the answer leans on most."""
@@ -836,6 +1015,7 @@ class ResearchRun:
             if not text.strip():
                 checked.append((heading, "", []))
                 continue
+            text = self._auto_cite(text)
             problems, prec = self.check_section(text, cl)
             if self.d["fast"]:
                 problems = fixable(problems)
@@ -848,6 +1028,7 @@ class ResearchRun:
                         self.model, P.REWRITE, "rewrite", max_tokens=2200,
                         problems="\n".join(f"- {p}" for p in problems),
                         claims="\n".join(lines[c.id] for c in cl[:40]), text=text), heading))
+                    text2 = self._auto_cite(text2)
                     p2, prec2 = self.check_section(text2, cl)
                     if self.d["fast"]:
                         p2 = fixable(p2)
@@ -978,6 +1159,29 @@ class ResearchRun:
         q = self.store.evidence[c.evidence[0]].quote[:240] if c.evidence else ""
         return (f"- {c.id} [{', '.join(map(str, nums))}] ({'; '.join(tags)}): "
                 f"{c.corrected or c.text} Quote: \"{q}\"")
+
+    def _auto_cite(self, text: str) -> str:
+        """Small models forget source numbers. When a sentence has a number and no
+        source, or cites a source without that number, find the source that does
+        hold every number and cite it. Code does this, not a model rewrite."""
+        if not self.src:
+            return text
+        by_n = {n: self.store.page_text(pid) for pid, n in self.src.items()}
+        out = []
+        for piece in re.split(r"((?<=[.!?])\s+|\n+)", text):
+            sent = piece
+            if piece.strip() and not piece.lstrip().startswith(("#", "|")):
+                refs = [int(x) for g in re.findall(_CITE, piece) for x in re.findall(r"\d+", g)]
+                nums = numbers(re.sub(_CITE, "", piece)) - {str(r) for r in refs}
+                cited = " ".join(by_n.get(r, "") for r in refs)
+                if nums and (not refs or grounded(nums, cited)):
+                    hit = next((n for n in sorted(by_n) if not grounded(nums, by_n[n])), None)
+                    if hit is not None:
+                        bare = re.sub(r"\s*" + _CITE, "", piece).rstrip()
+                        end = bare[-1] if bare and bare[-1] in ".!?" else ""
+                        sent = (bare[:-1] if end else bare) + f" [{hit}]" + end
+            out.append(sent)
+        return "".join(out)
 
     def check_section(self, text: str, cl: list[Claim]) -> tuple[list[str], float | None]:
         problems = []

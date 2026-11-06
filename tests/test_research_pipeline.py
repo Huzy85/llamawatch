@@ -234,7 +234,7 @@ def test_run_with_scan_reranker_and_limits(tmp_path, monkeypatch):
 
     def chat(self, prompt, **kw):
         if kw.get("stage") == "scope":
-            seen["scope"] = prompt
+            seen["scope"] = seen.get("scope", "") + prompt
             return SCOPE.replace("## Perspectives", "## Limits\n- under 1,500 pounds\n## Perspectives")
         if kw.get("stage") == "write" and "Section heading:" in prompt:
             seen["section"] = prompt
@@ -526,3 +526,67 @@ def test_unreadable_model_is_named_not_blamed_on_search(tmp_path, monkeypatch):
 def test_dropped_refs_leave_no_stray_comma():
     assert pl._drop_bad_refs("No drop by house age [8], [9]. Next [1].", 3) == "No drop by house age. Next [1]."
     assert pl._drop_bad_refs("Costs 5, 6 or 7 pounds [2].", 3) == "Costs 5, 6 or 7 pounds [2]."
+
+
+def test_planning_is_small_steps_and_empty_tasks_retry(tmp_path, monkeypatch):
+    """FRAME, OPTIONS, SUBQ and one SEARCHES call per sub-question; a sub-question
+    that reads no page gets new searches and one more round."""
+    run, store = make_run(tmp_path, monkeypatch)
+    asked = []
+
+    def chat(self, prompt, **kw):
+        stage = kw.get("stage")
+        asked.append((stage, prompt.split("\n")[0]))
+        if stage == "scope" and prompt.startswith("Read a research question"):
+            return "## Restated question\nWidget 9\n## Report type\nbuying\n## Limits\n- none\n## Subject\nwidget 9 120b"
+        if stage == "scope" and prompt.startswith("List every kind"):
+            return "## Option types\n- mini PC: unified memory\n- GPU tower: graphics cards\n## Landscape\n- none\n## Known techniques\n- none"
+        if stage == "scope":
+            return "## Sub-questions\n### T1: How fast is it?\nComplete answer: tok/s\n### T2: What is the obscure thing?\nComplete answer: x\n## Done means\n- speed"
+        if stage == "searches":
+            if "obscure" in prompt and "found nothing" not in prompt:
+                return '1. "obscure thing exact"\n2. obscure thing site words'
+            if "obscure" in prompt:
+                return "- widget 9 obscure broader"
+            return "- widget 9 120b speed\n- widget 9 maker spec\n- widget 9 problems"
+        return fake_chat(self, prompt, **kw)
+
+    class Picky:
+        health = []
+        def search(self, q, n=8):
+            if "obscure" in q and "broader" not in q:
+                return []
+            return [SearchHit(u, u.split("/")[2], "Widget 9 120B tokens") for u in PAGES]
+
+    monkeypatch.setattr(Model, "chat", chat)
+    run.searcher = Picky()
+    run.run()
+    firsts = [a[1] for a in asked if a[0] == "scope"]
+    assert len(firsts) == 3 and firsts[0].startswith("Read a research question")
+    assert store.meta["options"] == ["mini PC: unified memory", "GPU tower: graphics cards"]
+    t1, t2 = run.tasks[:2]
+    assert t1.searches == ["widget 9 120b speed", "widget 9 maker spec", "widget 9 problems"]
+    assert all('"' not in s for t in run.tasks for s in t.done)       # quotes stripped
+    assert "widget 9 obscure broader" in t2.done and run.stats.get("rescued") == 1
+    assert run.subject == "widget 9 120b"
+
+
+def test_landscape_keeps_choices_not_sources():
+    from llamawatch.research.pipeline import option_name
+    assert option_name("Mac Studio M4 Max 128GB: unified memory desktop") == "Mac Studio M4 Max 128GB"
+    assert option_name("Cochrane review 2024: study") == "Cochrane review 2024"
+    for junk in ("llmpicker.blog: a resource that tested 17 options", "James O'Beirne: Creator of guides",
+                 "Dell: Manufacturer of the box", "Medium: Platform hosting content", "none"):
+        assert option_name(junk) == ""
+
+
+def test_auto_cite_adds_the_source_that_holds_the_number():
+    from types import SimpleNamespace
+    from llamawatch.research.pipeline import ResearchRun
+    pages = {"a": "The vacuum costs £349 and has 7000Pa suction.", "b": "Battery lasts 180 minutes."}
+    run = ResearchRun.__new__(ResearchRun)
+    run.src = {"a": 1, "b": 2}
+    run.store = SimpleNamespace(page_text=lambda pid: pages[pid])
+    out = run._auto_cite("It costs £349. The battery lasts 180 minutes [1]. It is quiet.")
+    assert out == "It costs £349 [1]. The battery lasts 180 minutes [2]. It is quiet."
+    assert run._auto_cite("Price is 999 pounds.") == "Price is 999 pounds."

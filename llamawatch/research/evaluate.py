@@ -79,6 +79,7 @@ def main(argv=None):
     ap.add_argument("--no-thinking", action="store_true")
     ap.add_argument("--searxng", default="")
     ap.add_argument("--webclaw", default="")
+    ap.add_argument("--fantoma", default="", help="Fantoma server URL, last-resort browser search")
     ap.add_argument("--reranker", default="", help="rerank server base URL (used by the new variant)")
     ap.add_argument("--variant", choices=("baseline", "new"), default="new")
     ap.add_argument("--depth", default="quick")
@@ -113,7 +114,8 @@ def main(argv=None):
             continue
         store = RunStore(out / "runs")
         run = ResearchRun(q["question"], a.depth, Model(spec, timeout=a.timeout), store,
-                          Searcher({"searxng_url": a.searxng, "webclaw_path": a.webclaw}),
+                          Searcher({"searxng_url": a.searxng, "webclaw_path": a.webclaw,
+                                    **({"fantoma": {"url": a.fantoma}} if a.fantoma else {})}),
                           Reader({"webclaw_path": a.webclaw}, cache_dir=Path(a.out) / "_cache"),
                           workers=a.workers, options=opts,
                           reranker=Reranker(a.reranker) if (new and a.reranker) else None,
