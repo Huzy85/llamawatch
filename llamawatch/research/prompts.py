@@ -175,6 +175,9 @@ Rules for claims:
 - One sentence each. Keep numbers exactly as quoted, with their units and conditions.
 - Cite the E numbers that support the claim. Use only what the quotes say.
 - Never combine numbers into a new number. No sums, no averages, no conversions.
+- Keep currency symbols as quoted ($ stays $, never £).
+- Do not add the question's conditions (a size limit, a budget, who it is for) unless the quote states them.
+- Do not add verdicts the quote does not make, such as "best", "most cost-effective" or "a strong choice".
 - Add {{estimate}} after a forecast, a calculation, a "up to" vendor figure, or a predicted price.
 - Add {{against}} after a claim that cuts against the likely answer or against another claim.
 - If sources disagree, write one claim per side, each with its own E numbers.
@@ -188,6 +191,9 @@ VERIFY = """You are a sceptical fact-checker. You did not write these claims. Fi
 Today: {today}
 
 {claims}
+
+Judge each claim on its own, only against its own quotes. Do not bring in outside facts or redo the source's sums.
+A claim is full when one of its quotes says it. Ignore any quote that is off-topic.
 
 For each claim, compare it with its quotes and decide:
 full = the quotes say this, with the same numbers and conditions

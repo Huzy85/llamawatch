@@ -21,3 +21,10 @@ def test_product_code_no_longer_flags_missing_number():
     claim = "A used RTX 4090 has 24 GB of VRAM"
     quote = "The RTX 4090 ships with 24GB of GDDR6X"
     assert grounded(numbers(claim), quote) == set()
+
+
+def test_currency_swap_flagged():
+    from llamawatch.research.pipeline import currency_swaps
+    assert currency_swaps("costs £1,314 a year", "that is $1,314/user/year") == {"£1,314"}
+    assert currency_swaps("costs $1,314", "$1,314 per user") == set()
+    assert currency_swaps("about £5", "no price given") == set()

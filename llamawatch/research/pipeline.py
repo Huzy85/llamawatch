@@ -164,6 +164,18 @@ def grounded(nums: set[str], text: str) -> set[str]:
     return {n for n in nums if n not in hay}
 
 
+
+_MONEY = re.compile(r"([$£€])\s?(\d[\d,]*(?:\.\d+)?)")
+
+
+def currency_swaps(claim: str, text: str) -> set[str]:
+    """Amounts whose currency sign in the claim differs from every sign the source gives that amount."""
+    src: dict[str, set[str]] = {}
+    for sign, n in _MONEY.findall(text or ""):
+        src.setdefault(n.replace(",", ""), set()).add(sign)
+    return {sign + n for sign, n in _MONEY.findall(claim or "")
+            if src.get(n.replace(",", "")) and sign not in src[n.replace(",", "")]}
+
 _NOT_OPTION = re.compile(r"\b(source|blog|website|publisher|author|creator|guide|guides|article|"
                          r"forum|reddit|youtube|newsletter|resource|review site|shop|retailer|provider|platform|"
                          r"hosting|manufacturer|maker|referenced|mentioned)\b", re.I)
@@ -773,6 +785,10 @@ class ResearchRun:
             missing = grounded(numbers(c.text), quotes)
             if missing:
                 c.check_note = f"number not in source: {', '.join(sorted(missing))}"
+            swapped = currency_swaps(c.text, quotes)
+            if swapped:
+                note = f"currency differs from source: {', '.join(sorted(swapped))}"
+                c.check_note = "; ".join(x for x in (c.check_note, note) if x)
         batches = [todo[i:i + 5] for i in range(0, len(todo), 5)]
 
         def one(batch):
