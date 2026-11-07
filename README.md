@@ -1,3 +1,17 @@
+
+
+https://github.com/user-attachments/assets/60fcab9a-bc22-45c2-8b8d-d8acef7d5393
+
+
+
+https://github.com/user-attachments/assets/321b0f93-b319-429c-b512-8116a521e6e9
+
+
+
+https://github.com/user-attachments/assets/4a895aff-5c1a-4fdf-a8c5-a38baf5eeeef
+
+
+
 # llamawatch
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
