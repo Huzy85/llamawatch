@@ -343,6 +343,10 @@ llamawatch/
 
 Studio is a fixed-layout dashboard fed by Server-Sent Events. Each data type has a collector under `collectors/` that returns a dict; the SSE hub streams these to the browser, where `studio.js` updates the matching panel. Per-machine UI (cards, bars, donuts) is generated from your `fleet` config, so any number of machines renders correctly. Collectors read all site-specific values (hosts, paths, model names, service maps) from config — nothing is hardcoded.
 
+## Credits
+
+llamawatch is my own build, but some parts started from ideas I saw in other tools, and I combined them into one. The Research page in particular borrows ideas (not code) from [Odysseus](https://github.com/odysseus-dev/odysseus), Stanford STORM and others, each credited in [docs/research/research-design.md](docs/research/research-design.md).
+
 ## Contributing
 
 1. Fork the repo
