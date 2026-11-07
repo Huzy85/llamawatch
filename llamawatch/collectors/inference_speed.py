@@ -109,7 +109,15 @@ def _metrics_sources(url: str) -> list[tuple[str, str]]:
     if not models_body:
         return []
     try:
-        ids = [m.get("id") for m in json.loads(models_body).get("data", []) if m.get("id")]
+        ids = []
+        for m in json.loads(models_body).get("data", []):
+            # Only ask about models already loaded. In router mode a request
+            # naming an unloaded model makes the server load it, which can
+            # evict the model people are actually using.
+            status = m.get("status")
+            state = status.get("value") if isinstance(status, dict) else status
+            if m.get("id") and state in (None, "loaded"):
+                ids.append(m["id"])
     except (ValueError, AttributeError):
         return []
     out = []

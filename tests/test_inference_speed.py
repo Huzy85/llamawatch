@@ -237,7 +237,8 @@ def test_router_mode_asks_metrics_per_model(monkeypatch):
         if url.endswith("/metrics"):
             return None
         if url.endswith("/v1/models"):
-            return '{"data":[{"id":"Qwen3.6-35B-A3B"},{"id":"org/x-GGUF:Q8_0"}]}'
+            return ('{"data":[{"id":"Qwen3.6-35B-A3B","status":{"value":"loaded"}},'
+                    '{"id":"org/x-GGUF:Q8_0","status":{"value":"unloaded"}}]}')
         if "metrics?model=Qwen3.6-35B-A3B" in url:
             return "llamacpp:tokens_predicted_total 10\n"
         return None
@@ -245,7 +246,8 @@ def test_router_mode_asks_metrics_per_model(monkeypatch):
     monkeypatch.setattr(m, "_http_get", fake_get)
     out = m._metrics_sources("http://h:8080")
     assert out == [("http://h:8080#Qwen3.6-35B-A3B", "llamacpp:tokens_predicted_total 10\n")]
-    assert "http://h:8080/metrics?model=org%2Fx-GGUF%3AQ8_0" in seen
+    # Never ask about an unloaded model: the router would load it and evict the live one.
+    assert not any("org%2Fx" in u for u in seen)
 
 
 def test_record_ttft_feeds_percentiles():

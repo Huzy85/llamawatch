@@ -2,6 +2,14 @@
 
 All notable changes to llamawatch are documented here.
 
+## 0.6.2 (2026-11-07)
+
+### Fixed
+- **Tok/s no longer makes a router load idle models.** 0.6.1 asked for
+  stats on every model the server lists. Naming a model that is not loaded
+  makes llama-server load it, which can push out the model in use. llamawatch
+  now only asks about loaded models.
+
 ## 0.6.1 (2026-11-07)
 
 ### Fixed
