@@ -19,6 +19,14 @@ _Screenshots use the built-in demo data (`--sample`)._
 
 A tour of every sidebar page: Monitor, Research, Jobs, Approvals, Spend and Agents, all on made-up demo data. [Download the full-quality video (MP4, 11 MB)](https://github.com/Huzy85/llamawatch/raw/main/docs/demo.mp4).
 
+### Videos
+
+Three narrated walkthroughs, all on made-up demo data. Click a picture to watch.
+
+| 1. Install and set up (4:44) | 2. Everything it does (2:08) | 3. Research, approvals, spend (1:45) |
+|---|---|---|
+| [![Video 1: install and set up](docs/videos/video-1.jpg)](docs/videos/llamawatch-video-1.mp4) | [![Video 2: everything it does](docs/videos/video-2.jpg)](docs/videos/llamawatch-video-2.mp4) | [![Video 3: research, approvals and spend](docs/videos/video-3.jpg)](docs/videos/llamawatch-video-3.mp4) |
+
 A self-hosted ops dashboard for people who run their own LLMs. Install with pip, point it at your llama.cpp or Ollama server, and get a browser-based control surface for everything: model health, slot occupancy, GPU stats, inference speed, your whole fleet of machines, Docker containers, a terminal, and chat — in one dense screen.
 
 It fills a gap between chat UIs (great chat, no hardware monitoring) and infrastructure tools like Grafana (powerful, but a full Prometheus stack to set up). llamawatch is one command to install and one to run.
