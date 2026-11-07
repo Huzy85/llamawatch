@@ -2,7 +2,16 @@
 
 All notable changes to llamawatch are documented here.
 
-## Unreleased
+## 0.6.1 (2026-11-07)
+
+### Fixed
+- **Tok/s works when llama-server hosts several models.** In router mode a
+  plain `/metrics` request is refused, so llamawatch now asks per model.
+- **First-word wait now shows real numbers.** llama.cpp does not publish
+  time-to-first-token, so the tile showed a dash on real servers. llamawatch
+  now times the replies to its own chat page; the tooltip says so.
+- Now on PyPI: `pip install llamawatch`.
+
 
 ### Changed
 - **Research claim checking loses fewer good claims.** Each claim is matched

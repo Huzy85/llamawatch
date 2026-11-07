@@ -204,6 +204,9 @@ async def websocket_chat(websocket: WebSocket, model: str):
                             break
                         await websocket.send_json(item)
                         if item.get("type") == "token" and item.get("content"):
+                            if not assistant_chunks:
+                                from llamawatch.collectors.inference_speed import record_ttft
+                                record_ttft((time.monotonic() - start_time) * 1000)
                             assistant_chunks.append(item["content"])
                         if item.get("type") == "error":
                             break

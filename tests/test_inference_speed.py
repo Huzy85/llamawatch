@@ -246,3 +246,14 @@ def test_router_mode_asks_metrics_per_model(monkeypatch):
     out = m._metrics_sources("http://h:8080")
     assert out == [("http://h:8080#Qwen3.6-35B-A3B", "llamacpp:tokens_predicted_total 10\n")]
     assert "http://h:8080/metrics?model=org%2Fx-GGUF%3AQ8_0" in seen
+
+
+def test_record_ttft_feeds_percentiles():
+    """First-word wait comes from timed chat replies, not llama.cpp metrics."""
+    from llamawatch.collectors import inference_speed as m
+    m._ttft_history.clear()
+    for ms in (200, 400, 600):
+        m.record_ttft(ms)
+    out = m.collect(adapters=None)
+    assert out["ttft_ms"] == 600
+    assert out["ttft_p50"] == 400

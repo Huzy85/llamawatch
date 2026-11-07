@@ -194,6 +194,21 @@ def _update_history(adapter_url: str, current: dict) -> tuple[float | None, floa
     return gen_tps, prompt_tps
 
 
+def record_ttft(ms: float) -> None:
+    """Record one measured wait for the first word (ms).
+
+    llama.cpp does not publish time-to-first-token in /metrics, so the
+    chat route times each reply itself and reports it here.
+    """
+    global _last_ttft
+    if ms is not None and ms >= 0:
+        _ttft_history.append(float(ms))
+        _last_ttft = float(ms)
+
+
+_last_ttft: float | None = None
+
+
 # ---------------------------------------------------------------------------
 # Percentile helper
 # ---------------------------------------------------------------------------
@@ -352,6 +367,9 @@ def collect(config=None, adapters=None, widget_config=None) -> dict:
                 total_prompt_tokens = int(ptok_val)
         if total_gen_tokens is not None and total_prompt_tokens is not None:
             break
+
+    if ttft_ms is None:
+        ttft_ms = _last_ttft
 
     # Latency percentiles
     ttft_vals = list(_ttft_history)
