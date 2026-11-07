@@ -44,15 +44,13 @@ Besides the dashboard, five pages cover the rest of running models at home: cite
 ## Quick Start
 
 ```bash
-git clone https://github.com/Huzy85/llamawatch.git
-cd llamawatch
-python3 -m venv .venv            # a private folder for llamawatch's packages
-.venv/bin/pip install .
-.venv/bin/llamawatch init        # scans your machine for LLM backends, GPU, services
-.venv/bin/llamawatch             # starts the dashboard
+python3 -m venv ~/llamawatch-env          # a private folder for llamawatch's packages
+~/llamawatch-env/bin/pip install llamawatch
+~/llamawatch-env/bin/llamawatch init      # scans your machine for LLM backends, GPU, services
+~/llamawatch-env/bin/llamawatch           # starts the dashboard
 ```
 
-> Not on PyPI yet, so install from source as above. A `pip install llamawatch` release will follow.
+Or install from source: `git clone https://github.com/Huzy85/llamawatch.git`, then `pip install .` inside the folder.
 
 Open `http://localhost:8400/studio` in your browser.
 
