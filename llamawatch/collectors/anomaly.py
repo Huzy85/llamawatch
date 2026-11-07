@@ -32,10 +32,13 @@ def _gather_metrics(config=None, adapters=None) -> dict:
     except Exception:
         pass
     try:
-        from llamawatch.collectors.inference_speed import collect as speed_collect
-        speed_data = speed_collect(config=config, adapters=adapters)
-        metrics["inference_idle"] = speed_data.get("idle", True)
-        metrics["inference_tps"] = speed_data.get("generation_tps")
+        # Read the speed widget's last reading. Calling its collect() here would
+        # move its counters on and add extra points to its history.
+        from llamawatch.collectors.inference_speed import latest as speed_latest
+        speed_data = speed_latest()
+        if speed_data:
+            metrics["inference_idle"] = speed_data.get("idle", True)
+            metrics["inference_tps"] = speed_data.get("generation_tps")
     except Exception:
         pass
     try:

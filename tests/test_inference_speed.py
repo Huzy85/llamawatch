@@ -205,3 +205,23 @@ def test_history_appended_when_generation_active():
     initial_len = len(inference_speed._history)
     inference_speed._update_history(url, current)
     assert len(inference_speed._history) == initial_len + 1
+
+
+def test_anomaly_check_does_not_touch_speed_history():
+    """The anomaly check reads the last speed reading; it must not poll or add history."""
+    from unittest.mock import patch
+    from llamawatch.collectors import anomaly, inference_speed
+    inference_speed._history.clear()
+    inference_speed._last_result = {"generation_tps": 3.0, "idle": False}
+    inference_speed._last_result_time = __import__("time").time()
+    with patch.object(inference_speed, "collect", side_effect=AssertionError("polled")):
+        m = anomaly._gather_metrics()
+    assert m["inference_tps"] == 3.0 and m["inference_idle"] is False
+    assert len(inference_speed._history) == 0
+
+
+def test_latest_is_none_when_stale():
+    from llamawatch.collectors import inference_speed
+    inference_speed._last_result = {"generation_tps": 9.0}
+    inference_speed._last_result_time = 0.0
+    assert inference_speed.latest() is None

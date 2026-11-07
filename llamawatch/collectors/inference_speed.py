@@ -36,6 +36,12 @@ _last_gen_time: float | None = None
 # Ring buffer: last 100 TTFT values for percentile calculation
 _ttft_history: collections.deque = collections.deque(maxlen=100)
 
+# Last result handed to the widget, with the time it was made. Other code
+# (the anomaly check) reads this instead of calling collect(), because
+# collect() moves the counters on and adds to the history.
+_last_result: dict | None = None
+_last_result_time: float = 0.0
+
 
 # ---------------------------------------------------------------------------
 # Prometheus parsing
@@ -330,7 +336,8 @@ def collect(config=None, adapters=None, widget_config=None) -> dict:
     ttft_p50 = _percentile(ttft_vals, 50)
     ttft_p95 = _percentile(ttft_vals, 95)
 
-    return {
+    global _last_result, _last_result_time
+    _last_result = {
         "generation_tps": generation_tps if (generation_tps is not None and generation_tps > 0) else None,
         "prompt_tps": prompt_tps if (prompt_tps is not None and prompt_tps > 0) else None,
         "ttft_ms": ttft_ms,
@@ -342,3 +349,15 @@ def collect(config=None, adapters=None, widget_config=None) -> dict:
         "ttft_p50": ttft_p50,
         "ttft_p95": ttft_p95,
     }
+    _last_result_time = time.time()
+    return _last_result
+
+
+def latest(max_age: float = 60.0) -> dict | None:
+    """Last reading from collect(), or None if there is none newer than max_age seconds.
+
+    Read-only: does not poll the server or touch the history.
+    """
+    if _last_result is None or time.time() - _last_result_time > max_age:
+        return None
+    return _last_result
