@@ -940,11 +940,16 @@ class ResearchRun:
 
         def write_section(item):
             heading, ids = item
-            text = self._ask(self.model, P.SECTION, "write", max_tokens=2200, question=self.q,
-                             shape=P.SHAPES[self.shape], heading=heading, words=self.d["words"],
-                             limits=limits, outline=outline,
-                             claims="\n".join(lines[i] for i in ids))
-            return heading, ids, _strip_heading(text, heading)
+            text = ""
+            for _ in range(2):   # a stuck model ("////...") gets one more try
+                text = _strip_heading(self._ask(
+                    self.model, P.SECTION, "write", max_tokens=2200, question=self.q,
+                    shape=P.SHAPES[self.shape], heading=heading, words=self.d["words"],
+                    limits=limits, outline=outline,
+                    claims="\n".join(lines[i] for i in ids)), heading)
+                if not _degenerate(text):
+                    break
+            return heading, ids, "" if _degenerate(text) else text
 
         self.write_mode = "in one go" if self._one_shot(plan, lines) else "section by section"
         self.store.set_meta(write_mode=self.write_mode)
@@ -981,7 +986,7 @@ class ResearchRun:
             opening = ask_summary()
         if not ag.strip():
             ag = ask_against()
-        written = [w for part in out[3:] for w in part if w[2].strip()]
+        written = [w for part in out[3:] for w in part if not _degenerate(w[2])]
         missing = [item for item in plan if item[0] not in {h for h, _, _ in written}]
         if written and missing:
             self.emit("write", f"{len(missing)} sections missing from the one-go draft, writing them one by one")
@@ -1382,6 +1387,18 @@ def garbled(text: str) -> bool:
     chars = [c for c in words if not c.isspace()]
     return len(chars) > 80 and sum(c.isalnum() for c in chars) / len(chars) < 0.4
 
+
+def _degenerate(text: str) -> bool:
+    """True for empty text or a model stuck repeating itself ("//////...")."""
+    # markdown rules and table dividers are legitimate repeats, so skip them
+    body = re.sub(r"(?m)^[\s\-*_=|:]+$", "", text or "")
+    t = re.sub(r"\s+", "", body)
+    if not t:
+        return True
+    if len(t) >= 40 and len(set(t)) <= 3:
+        return True
+    runs = [m.group(0) for m in re.finditer(r"(.{1,4})\1{30,}", t)]
+    return sum(map(len, runs)) > len(t) / 2
 
 def _strip_heading(text: str, heading: str) -> str:
     lines = text.strip().splitlines()

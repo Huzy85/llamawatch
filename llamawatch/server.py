@@ -94,7 +94,7 @@ async function doLogin(e){
   const pw=document.getElementById('pw').value;
   const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
   if(r.ok){location.reload();}
-  else{document.getElementById('err').style.display='block';document.getElementById('pw').value='';document.getElementById('pw').focus();}
+  else{const e=document.getElementById('err');let m='Incorrect password';try{const j=await r.json();if(j&&j.error)m=j.error;}catch(_){}e.textContent=m;e.style.display='block';document.getElementById('pw').value='';document.getElementById('pw').focus();}
   return false;
 }
 </script></body></html>"""

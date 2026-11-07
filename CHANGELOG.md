@@ -2,6 +2,17 @@
 
 All notable changes to llamawatch are documented here.
 
+## Unreleased
+
+### Fixed
+- **Login page says why it refused.** After too many tries it showed
+  "Incorrect password"; it now shows the server's real message.
+- **Chat context meter finds the limit by itself.** It reads the context size
+  llama.cpp reports, so you no longer have to set one per model.
+- **Research reports no longer save junk sections.** A model stuck repeating
+  one character ("////...") gets one more try, then the section is rewritten
+  or left out.
+
 ## 0.6.2 (2026-11-07)
 
 ### Fixed

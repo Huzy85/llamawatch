@@ -23,6 +23,38 @@ async def get_widgets():
     return srv._collector_registry.get_manifest()
 
 
+_CTX_CACHE: dict[str, tuple[float, int | None]] = {}
+
+
+def _auto_context_window(url: str, model_id: str) -> int | None:
+    """Per-request context size a llama.cpp server reports in /props.
+
+    Cached for five minutes. In router mode /props needs ?model=, and only a
+    loaded model is ever named: naming an unloaded one makes the router load it.
+    """
+    import time
+    import urllib.parse
+    from llamawatch.collectors.token_usage import _http_get, _loaded_models
+    if not url:
+        return None
+    key = f"{url}#{model_id}"
+    hit = _CTX_CACHE.get(key)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    n = None
+    for q in [""] + ([f"?model={urllib.parse.quote(model_id, safe='')}"]
+                     if model_id and model_id in _loaded_models(url) else []):
+        try:
+            body = _http_get(f"{url.rstrip('/')}/props{q}")
+            n = int(json.loads(body or "{}").get("default_generation_settings", {}).get("n_ctx") or 0) or None
+        except Exception:
+            n = None
+        if n:
+            break
+    _CTX_CACHE[key] = (time.time(), n)
+    return n
+
+
 @router.get("/api/models")
 async def get_models():
     """Return available models from the adapter registry."""
@@ -46,7 +78,8 @@ async def get_models():
             "url": adapter.url,
             # Explicit per-backend context window (tokens) for the chat meter.
             # None when unset → the chat shows a plain token count instead.
-            "context_window": adapter.config.get("context_window"),
+            "context_window": adapter.config.get("context_window")
+                              or _auto_context_window(adapter.url, model_id),
         })
     return {"models": models}
 
