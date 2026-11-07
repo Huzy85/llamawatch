@@ -225,3 +225,24 @@ def test_latest_is_none_when_stale():
     inference_speed._last_result = {"generation_tps": 9.0}
     inference_speed._last_result_time = 0.0
     assert inference_speed.latest() is None
+
+
+def test_router_mode_asks_metrics_per_model(monkeypatch):
+    """llama-server router mode: bare /metrics is a 400, ?model=<id> works."""
+    from llamawatch.collectors import inference_speed as m
+    seen = []
+
+    def fake_get(url, timeout=3.0):
+        seen.append(url)
+        if url.endswith("/metrics"):
+            return None
+        if url.endswith("/v1/models"):
+            return '{"data":[{"id":"Qwen3.6-35B-A3B"},{"id":"org/x-GGUF:Q8_0"}]}'
+        if "metrics?model=Qwen3.6-35B-A3B" in url:
+            return "llamacpp:tokens_predicted_total 10\n"
+        return None
+
+    monkeypatch.setattr(m, "_http_get", fake_get)
+    out = m._metrics_sources("http://h:8080")
+    assert out == [("http://h:8080#Qwen3.6-35B-A3B", "llamacpp:tokens_predicted_total 10\n")]
+    assert "http://h:8080/metrics?model=org%2Fx-GGUF%3AQ8_0" in seen

@@ -18,6 +18,7 @@ import collections
 import datetime
 import json
 import time
+import urllib.parse
 import urllib.request
 
 # Ring buffer: last 50 tok/s readings for sparkline
@@ -92,6 +93,31 @@ def _http_get(url: str, timeout: float = 3.0) -> str | None:
             return resp.read().decode("utf-8", errors="replace")
     except Exception:
         return None
+
+
+def _metrics_sources(url: str) -> list[tuple[str, str]]:
+    """Return (history_key, metrics_body) pairs for one backend.
+
+    A plain llama-server answers /metrics directly. In router mode (several
+    models behind one port) a bare /metrics returns 400 "model name is
+    missing", so ask once per model listed in /v1/models instead.
+    """
+    body = _http_get(f"{url}/metrics", timeout=3.0)
+    if body is not None:
+        return [(url, body)]
+    models_body = _http_get(f"{url}/v1/models", timeout=3.0)
+    if not models_body:
+        return []
+    try:
+        ids = [m.get("id") for m in json.loads(models_body).get("data", []) if m.get("id")]
+    except (ValueError, AttributeError):
+        return []
+    out = []
+    for mid in ids:
+        b = _http_get(f"{url}/metrics?model={urllib.parse.quote(mid, safe='')}", timeout=3.0)
+        if b is not None:
+            out.append((f"{url}#{mid}", b))
+    return out
 
 
 def _compute_tps(adapter_url: str, current: dict) -> tuple[float | None, float | None]:
@@ -283,24 +309,20 @@ def collect(config=None, adapters=None, widget_config=None) -> dict:
         all_adapters = adapters.get_all()
         for adapter in all_adapters:
             url = adapter.url.rstrip("/")
-            metrics_url = f"{url}/metrics"
-            body = _http_get(metrics_url, timeout=3.0)
-            if body is None:
-                continue
+            for key, body in _metrics_sources(url):
+                current = parse_prometheus_metrics(body)
+                if not current:
+                    continue
 
-            current = parse_prometheus_metrics(body)
-            if not current:
-                continue
+                gen_tps, p_tps = _update_history(key, current)
 
-            gen_tps, p_tps = _update_history(url, current)
-
-            # Use first adapter that has data
-            if generation_tps is None and gen_tps is not None:
-                generation_tps = gen_tps
-            if prompt_tps is None and p_tps is not None:
-                prompt_tps = p_tps
-            if ttft_ms is None:
-                ttft_ms = _compute_ttft(current)
+                # Use first adapter that has data
+                if generation_tps is None and gen_tps is not None:
+                    generation_tps = gen_tps
+                if prompt_tps is None and p_tps is not None:
+                    prompt_tps = p_tps
+                if ttft_ms is None:
+                    ttft_ms = _compute_ttft(current)
 
     # Fallback: if /metrics gave nothing, try /slots-based derivation
     if generation_tps is None and adapters is not None:
