@@ -56,3 +56,13 @@ class TestReadKvUsage:
         result = model_status._read_kv_usage(FAKE_SLOTS)
         assert result is not None
         assert result["kv_used"] == 36000
+
+
+def test_kv_counts_prompt_tokens():
+    """A slot holding a 20K-token prompt is not 0% full."""
+    from llamawatch.collectors import model_status
+    slots = [{"n_ctx": 65536, "n_prompt_tokens": 20000, "next_token": [{"n_decoded": 480}]},
+             {"n_ctx": 65536, "next_token": [{"n_decoded": 0}]}]
+    r = model_status._read_kv_usage(slots)
+    assert r["kv_used"] == 20480
+    assert r["kv_pct"] == round(20480 / 131072 * 100, 1)

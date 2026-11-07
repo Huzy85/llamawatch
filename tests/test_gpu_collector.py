@@ -239,3 +239,40 @@ def test_module_constants():
     assert gpu.WIDGET_CONFIG_REQUIRED is False
     assert isinstance(gpu.WIDGET_DEFAULT_SIZE, dict)
     assert gpu.WIDGET_DEFAULT_SIZE["w"] == 4
+
+
+def test_amd_unified_memory_counts_gtt(tmp_path):
+    """APU with a tiny VRAM carve-out: the shared GTT pool is counted too."""
+    device = tmp_path / "card0" / "device"
+    device.mkdir(parents=True)
+    (device / "vendor").write_text("0x1002\n")
+    mb = 1024 * 1024
+    (device / "mem_info_vram_used").write_text(str(199 * mb))
+    (device / "mem_info_vram_total").write_text(str(512 * mb))
+    (device / "mem_info_gtt_used").write_text(str(59000 * mb))
+    (device / "mem_info_gtt_total").write_text(str(126976 * mb))
+    with (
+        patch.object(gpu, "_detect_vendor", return_value="amd"),
+        patch("llamawatch.collectors.gpu._DRM_BASE", tmp_path),
+    ):
+        result = gpu.collect()
+    assert result["vram_used_mb"] == 199 + 59000
+    assert result["vram_total_mb"] == 512 + 126976
+
+
+def test_amd_discrete_card_ignores_smaller_gtt(tmp_path):
+    device = tmp_path / "card0" / "device"
+    device.mkdir(parents=True)
+    (device / "vendor").write_text("0x1002\n")
+    mb = 1024 * 1024
+    (device / "mem_info_vram_used").write_text(str(2048 * mb))
+    (device / "mem_info_vram_total").write_text(str(24576 * mb))
+    (device / "mem_info_gtt_used").write_text(str(100 * mb))
+    (device / "mem_info_gtt_total").write_text(str(16384 * mb))
+    with (
+        patch.object(gpu, "_detect_vendor", return_value="amd"),
+        patch("llamawatch.collectors.gpu._DRM_BASE", tmp_path),
+    ):
+        result = gpu.collect()
+    assert result["vram_used_mb"] == 2048
+    assert result["vram_total_mb"] == 24576

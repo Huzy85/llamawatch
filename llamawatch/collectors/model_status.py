@@ -164,7 +164,9 @@ def _read_kv_usage(slots: list | None = None) -> dict | None:
     total_used = 0
     for slot in slots:
         total_ctx += slot.get("n_ctx", 0)
-        total_used += _get_n_decoded(slot)
+        # Context in use = the prompt kept in the cache plus the words written
+        # so far. Counting n_decoded alone showed ~0% on a busy server.
+        total_used += (slot.get("n_prompt_tokens") or 0) + _get_n_decoded(slot)
 
     if total_ctx == 0:
         return None
@@ -176,6 +178,22 @@ def _read_kv_usage(slots: list | None = None) -> dict | None:
     }
 
 
+def _kv_from_adapters(all_adapters) -> dict | None:
+    """KV use summed over every backend's /slots (not only localhost:8080)."""
+    slots: list = []
+    for adapter in all_adapters:
+        try:
+            url = adapter.url.rstrip("/")
+            model_id = adapter.model_name()
+            q = f"?model={model_id}" if model_id and model_id != "unknown" else ""
+            data = _http_get_json(f"{url}/slots{q}", timeout=2.0)
+        except Exception:
+            data = None
+        if isinstance(data, list):
+            slots.extend(x for x in data if isinstance(x, dict))
+    return _read_kv_usage(slots) if slots else None
+
+
 def collect(config=None, adapters=None) -> dict:
     """Collect model status — registry-compatible entry point.
 
@@ -185,7 +203,7 @@ def collect(config=None, adapters=None) -> dict:
     if adapters:
         all_adapters = adapters.get_all()
         if all_adapters:
-            kv = _read_kv_usage()
+            kv = _kv_from_adapters(all_adapters) or _read_kv_usage()
             models = []
             for adapter in all_adapters:
                 name = adapter.config.get("name", "")

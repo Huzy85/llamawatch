@@ -111,6 +111,22 @@ def _collect_amd() -> dict:
         except ValueError:
             pass
 
+    # Unified-memory APUs (e.g. Ryzen AI Max) carve out a small fixed VRAM and
+    # put the model in GTT (shared system RAM). Count both, or a box holding a
+    # 60 GB model reads "199 MB".
+    raw_gtt_used = _read_file(card_device / "mem_info_gtt_used")
+    raw_gtt_total = _read_file(card_device / "mem_info_gtt_total")
+    try:
+        gtt_used = int(raw_gtt_used) // (1024 * 1024) if raw_gtt_used else 0
+        gtt_total = int(raw_gtt_total) // (1024 * 1024) if raw_gtt_total else 0
+    except ValueError:
+        gtt_used = gtt_total = 0
+    vram_total = result["vram_total_mb"] or 0
+    if gtt_total > vram_total:
+        result["vram_used_mb"] = (result["vram_used_mb"] or 0) + gtt_used
+        result["vram_total_mb"] = vram_total + gtt_total
+        result["unified_memory"] = True
+
     # Utilization %
     raw_busy = _read_file(card_device / "gpu_busy_percent")
     if raw_busy is not None:
