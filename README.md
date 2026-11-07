@@ -1,17 +1,3 @@
-
-
-https://github.com/user-attachments/assets/60fcab9a-bc22-45c2-8b8d-d8acef7d5393
-
-
-
-https://github.com/user-attachments/assets/321b0f93-b319-429c-b512-8116a521e6e9
-
-
-
-https://github.com/user-attachments/assets/4a895aff-5c1a-4fdf-a8c5-a38baf5eeeef
-
-
-
 # llamawatch
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
@@ -35,11 +21,19 @@ A tour of every sidebar page: Monitor, Research, Jobs, Approvals, Spend and Agen
 
 ### Videos
 
-Three narrated walkthroughs, all on made-up demo data. Click a picture to watch.
+Three narrated walkthroughs, all on made-up demo data.
 
-| 1. Install and set up (4:44) | 2. Everything it does (2:08) | 3. Research, approvals, spend (1:45) |
-|---|---|---|
-| [![Video 1: install and set up](docs/videos/video-1.jpg)](docs/videos/llamawatch-video-1.mp4) | [![Video 2: everything it does](docs/videos/video-2.jpg)](docs/videos/llamawatch-video-2.mp4) | [![Video 3: research, approvals and spend](docs/videos/video-3.jpg)](docs/videos/llamawatch-video-3.mp4) |
+**1. Install and set up (4:44)**
+
+https://github.com/user-attachments/assets/4a895aff-5c1a-4fdf-a8c5-a38baf5eeeef
+
+**2. Everything it does (2:08)**
+
+https://github.com/user-attachments/assets/60fcab9a-bc22-45c2-8b8d-d8acef7d5393
+
+**3. Research, approvals and spend (1:45)**
+
+https://github.com/user-attachments/assets/321b0f93-b319-429c-b512-8116a521e6e9
 
 A self-hosted ops dashboard for people who run their own LLMs. Install with pip, point it at your llama.cpp or Ollama server, and get a browser-based control surface for everything: model health, slot occupancy, GPU stats, inference speed, your whole fleet of machines, Docker containers, a terminal, and chat — in one dense screen.
 
