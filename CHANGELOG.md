@@ -2,7 +2,27 @@
 
 All notable changes to llamawatch are documented here.
 
-## Unreleased
+## 0.6.3 (2026-12-08)
+
+### Security
+- **Another website could reach a dashboard that has no password.** With no
+  password set (the default), llamawatch trusted every connection from the
+  same computer and did not check which web page sent it. A page open in any
+  browser tab on that computer could connect to the live feed, the chat and
+  the terminal, or post an action such as a new scheduled job. Opening the
+  terminal gave that page a shell as your user. DNS rebinding gave the same
+  page read access. Installs with a password set were not affected by this.
+  If you run llamawatch without a password, update.
+- **What changed.** With no password, the dashboard only answers when it is
+  opened as `localhost` or `127.0.0.1`, and every WebSocket and every write
+  must come from llamawatch's own page. Scripts and `curl` work as before.
+- **Password set: another local app could use your session.** Browsers send
+  the login cookie to every port on the same host name, so an app on, say,
+  `localhost:3000` could act as you on `localhost:8400`. Writes and WebSockets
+  from another local port are now refused.
+- **If you use a reverse proxy on the same machine** and open it as
+  `localhost`, it must pass the original `Host` header or add
+  `X-Forwarded-Host` or `X-Forwarded-For`. Most setups already do.
 
 ### Fixed
 - **Login page says why it refused.** After too many tries it showed

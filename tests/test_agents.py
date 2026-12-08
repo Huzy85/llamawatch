@@ -305,7 +305,7 @@ def test_sample_mode_serves_agents(monkeypatch):
     import asyncio
 
     async def go():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
             a = await c.get("/api/agents")
             b = await c.get("/api/agents/runs/claude:0f3c2a1e-demo-0001")
             return a, b

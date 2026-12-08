@@ -60,7 +60,7 @@ Want to look around first? `.venv/bin/llamawatch --sample tests/ui/fixtures/snap
 
 On first open, the settings panel guides you: add your LLM backend, add the machines you want to monitor, and (if it's reachable on your network) set a password. Everything else is optional.
 
-**Security note:** the dashboard can run shell commands and control Docker. When you enable a password (Settings → General), those actions require a valid session. With **no password**, they're restricted to a **direct localhost connection only**.
+**Security note:** the dashboard can run shell commands and control Docker. When you enable a password (Settings → General), those actions require a valid session. With **no password**, they're restricted to a **direct localhost connection only**, and only to llamawatch's own page: a request sent by another website open in the same browser is refused.
 
 Two ways to leave that door open — both need a password first:
 
@@ -210,7 +210,7 @@ llamawatch --host 127.0.0.1   # bind to localhost only
 
 Off by default. To enable: Settings → General → "Require password", set a password. Sessions use secure HTTP-only cookies (expiry configurable, default 7 days) and survive restarts. Passwords are Argon2id-hashed. When auth is off, dangerous actions (shell commands, Docker controls) are restricted to a direct localhost connection.
 
-"Localhost" means a genuine loopback client. A request relayed through a reverse proxy or tunnel arrives from `127.0.0.1` but carries forwarding headers (`X-Forwarded-For`, `Forwarded`, `CF-Connecting-IP`, and similar); llamawatch treats those as remote, so a proxy does not count as localhost. The net effect: if anything other than a direct localhost client can reach the dashboard, you must set a password — there is no configuration in which the terminal and shell actions are reachable off-box without one.
+"Localhost" means a genuine loopback client. A request relayed through a reverse proxy or tunnel arrives from `127.0.0.1` but carries forwarding headers (`X-Forwarded-For`, `Forwarded`, `CF-Connecting-IP`, and similar); llamawatch treats those as remote, so a proxy does not count as localhost. The dashboard must also be opened as `localhost` or `127.0.0.1`: a request that arrives on loopback but asks for any other host name is refused, which stops DNS rebinding. And every WebSocket and every write must come from llamawatch's own page (the browser's `Origin` header has to match the address the dashboard is served on), so another site, or another app on a different local port, cannot open the terminal or post an action. Scripts and `curl` send no `Origin` and work as before. The net effect: if anything other than a direct localhost client can reach the dashboard, you must set a password — there is no configuration in which the terminal and shell actions are reachable off-box without one.
 
 If the dashboard binds to `0.0.0.0` and auth is off, the settings panel warns you that it's open to your network.
 
@@ -286,7 +286,7 @@ The test suite covers:
 - **Adapters** — llama.cpp, Ollama, and OpenAI-compatible backend adapters
 - **Collectors** — GPU, logs viewer, resource hogs, inference speed and latency percentiles, power estimation, network speed, email (IMAP paths, RFC 2047, PGP skip, cache TTL), model status (swap-lock parsing, KV cache, generating detection), slots (multi-backend), token usage (SQLite DB, /metrics snapshots, Claude Code JSONL), fleet (local + SSH remotes), anomaly correlation, auto-detect
 - **API & routing** — settings (round-trip, secret encryption, credential redaction), actions, Docker (local + remote SSH injection hardening), connections CRUD, knowledge search endpoints, press-room search (LIKE wildcard handling), SSE streaming, smoke/wiring regression
-- **Security** — localhost gate, action gating, WebSocket auth, secrets vault + credential encryption, auth hashing, session persistence (corrupt store, expiry, save failure), docs path traversal blocked, symlink-outside-root blocked
+- **Security** — localhost gate, cross-site WebSocket and write refusal, DNS rebinding refusal, action gating, WebSocket auth, secrets vault + credential encryption, auth hashing, session persistence (corrupt store, expiry, save failure), docs path traversal blocked, symlink-outside-root blocked
 - **Hub & registry** — WebSocket hub (compute\_diff: non-serialisable values, key ordering, NaN), collector registry (multi-instance, config schemas), adapter registry rebuild
 - **Pages** — research pipeline, web fetching and source trust, jobs (timers, cron, add/edit/delete), approvals (rules, blocklist, tokens, expiry), spend ledger, agent run replay, sample mode
 - **Security patches** — cross-site write check, login throttle address handling, password changes, upload limits, terminal environment filter, secrets at rest
@@ -358,4 +358,4 @@ Bug reports and feature requests: [Issues](https://github.com/Huzy85/llamawatch/
 
 Licensed under AGPL-3.0-or-later. See [LICENSE](LICENSE).
 
-Built by [Steam Vibe Ltd](https://steamvibe.co.uk), Holyhead, North Wales.
+Built by [Steam Vibe Ltd](https://steamvibe.co.uk), North Wales.

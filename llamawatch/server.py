@@ -128,11 +128,16 @@ async def auth_middleware(request: Request, call_next):
         # through a reverse proxy or tunnel (they carry forwarding headers and
         # connect from 127.0.0.1), so exposing via nginx/Caddy/Cloudflare/Funnel
         # does NOT count as localhost — a password is required.
+        # The Host header must be a loopback name too (stops DNS rebinding).
         if security.is_local_request(request):
+            # A write must come from llamawatch's own page, not from another
+            # site open in the same browser.
+            if request.method not in ("GET", "HEAD", "OPTIONS") and not security.same_origin(request):
+                return JSONResponse(status_code=403, content={"error": "Cross-site request refused"})
             return await call_next(request)
         return JSONResponse(
             status_code=403,
-            content={"error": "llamawatch is unprotected and reachable through a proxy or the network. Set a password (Settings → General) from a direct localhost session — e.g. on the machine itself or over an SSH tunnel — to allow access from anywhere else."},
+            content={"error": "llamawatch is unprotected and reachable through a proxy or the network. Without a password it only answers at localhost or 127.0.0.1. Set a password (Settings → General) from a direct localhost session — e.g. on the machine itself or over an SSH tunnel — to allow access from anywhere else."},
         )
 
     # Auth enabled — require a valid session cookie.

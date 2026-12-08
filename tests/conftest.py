@@ -40,6 +40,8 @@ def pytest_configure(config):
     # explicit non-local client (e.g. 203.0.113.5), which stays blocked.
     import llamawatch.security as _sec
     _sec._LOCAL_HOSTS = set(_sec._LOCAL_HOSTS) | {"testclient"}
+    # Same for the Host header the test client sends ("testserver").
+    _sec._EXTRA_LOCAL_HOST_NAMES = set(_sec._EXTRA_LOCAL_HOST_NAMES) | {"testserver"}
 
 
 def pytest_unconfigure(config):

@@ -41,11 +41,18 @@ def is_local_request(request) -> bool:
     can't prove locality. If the request carries any forwarding header it was
     relayed — treat it as remote (fail closed). This is the gate that makes
     "no password = localhost only" actually hold behind a proxy.
+
+    The Host header must also name this machine by a loopback name. A browser
+    tricked by DNS rebinding connects to 127.0.0.1 but still asks for the
+    attacker's own domain, so a foreign Host means the page that sent the
+    request is not ours.
     """
     host = getattr(getattr(request, "client", None), "host", None)
     if host not in _LOCAL_HOSTS:
         return False
-    return not _is_proxied(request)
+    if _is_proxied(request):
+        return False
+    return _host_header_is_local(request)
 
 
 # ── CSRF defence-in-depth ─────────────────────────────────────────────────────
@@ -67,13 +74,74 @@ def _host_only(netloc: str) -> str:
     return netloc.split(":")[0]
 
 
+def _port_of(netloc: str) -> str:
+    """Port from a netloc/authority, or "" when none is written."""
+    netloc = (netloc or "").split("@")[-1]
+    if netloc.startswith("["):
+        rest = netloc.split("]", 1)[-1]
+        return rest[1:] if rest.startswith(":") else ""
+    return netloc.split(":", 1)[1] if ":" in netloc else ""
+
+
 def _is_loopback_host(host: str) -> bool:
-    if host in ("", "localhost"):
+    host = (host or "").rstrip(".").lower()
+    if host in ("", "localhost") or host.endswith(".localhost"):
         return True
     try:
-        return _ipaddress.ip_address(host).is_loopback
+        ip = _ipaddress.ip_address(host)
     except ValueError:
         return False
+    # 0.0.0.0 / :: is what a browser shows when the server binds every address
+    # and the owner opens the printed URL on the machine itself.
+    return ip.is_loopback or ip.is_unspecified
+
+
+# Extra Host names accepted as "this machine". Empty in real use: the test
+# suite adds the name its in-process client sends.
+_EXTRA_LOCAL_HOST_NAMES: set[str] = set()
+
+
+def _host_header_is_local(request) -> bool:
+    """True when the Host header is absent or names a loopback address."""
+    headers = getattr(request, "headers", None)
+    if not headers:
+        return True
+    try:
+        host = headers.get("host", "") or ""
+    except Exception:
+        return True
+    name = _host_only(host)
+    return name.lower() in _EXTRA_LOCAL_HOST_NAMES or _is_loopback_host(name)
+
+
+def same_origin(request) -> bool:
+    """True unless a browser page on another origin sent this request.
+
+    Used when no password is set. Loopback alone is not proof the owner sent
+    the request: any web page open in a browser on the same machine can reach
+    127.0.0.1, open a WebSocket there or post a form. Browsers always say
+    which page a WebSocket or a cross-origin write came from (Origin), so a
+    request is accepted only when that origin is llamawatch's own address:
+    same host AND same port. Clients that send no Origin, Referer or fetch
+    metadata (curl, scripts, agents) are not browsers and pass.
+    """
+    headers = getattr(request, "headers", None)
+    if not headers:
+        return True
+    try:
+        if (headers.get("sec-fetch-site", "") or "").lower() == "cross-site":
+            return False
+        source = headers.get("origin", "") or headers.get("referer", "")
+        host = headers.get("host", "") or ""
+    except Exception:
+        return False
+    if not source:
+        return True
+    netloc = _urlparse(source).netloc
+    if not netloc or not host:
+        return False  # "null" origin (sandboxed page, file://) or no Host to match
+    return (_host_only(netloc).lower() == _host_only(host).lower()
+            and _port_of(netloc) == _port_of(host))
 
 
 def csrf_ok(request) -> bool:
@@ -84,10 +152,28 @@ def csrf_ok(request) -> bool:
     source = headers.get("origin", "") or headers.get("referer", "")
     if not source:
         return True  # no browser origin → curl/API client, not a CSRF vector
-    host = _host_only(headers.get("host", ""))
+    src = _urlparse(source).netloc
+    src_host = _host_only(src).lower()
+    host_header = headers.get("host", "") or ""
+    host = _host_only(host_header).lower()
+    if src_host == host:
+        if host and _is_loopback_host(host):
+            # Cookies ignore the port, so another app on this machine
+            # (localhost:3000) shares our session cookie. The port tells us apart.
+            return _port_of(src) == _port_of(host_header)
+        return True
+    forwarded = (headers.get("x-forwarded-host", "") or "").split(",")[0].strip()
+    if forwarded and src_host == _host_only(forwarded).lower():
+        return True  # the proxy told us the public name the browser used
     if _is_loopback_host(host):
-        return True  # proxy rewrote Host to loopback — can't compare; rely on SameSite
-    return _host_only(_urlparse(source).netloc) == host
+        # A proxy rewrote Host to loopback, so the names can't be compared and
+        # SameSite covers a foreign site. A loopback Origin is different: it is
+        # another local app, same-site for cookies. Only a proxy's own headers
+        # (which a web page cannot add) vouch for it.
+        if _is_loopback_host(src_host):
+            return _is_proxied(request)
+        return True
+    return False
 
 
 # ── Approval replay ───────────────────────────────────────────────────────────
@@ -121,7 +207,7 @@ def action_allowed(request, auth_enabled: bool) -> bool:
     if is_replay(request):
         return True
     if not auth_enabled:
-        return is_local_request(request)
+        return is_local_request(request) and same_origin(request)
     token = request.cookies.get("lw_session", "")
     if not validate_session(token):
         return False

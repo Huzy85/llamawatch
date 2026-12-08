@@ -215,3 +215,112 @@ def test_action_allowed_permits_same_origin_write_auth_on(monkeypatch):
     monkeypatch.setattr(security, "validate_session", lambda t: True)
     req = _csrf_req(host="dash.example.com", origin="https://dash.example.com")
     assert security.action_allowed(req, auth_enabled=True) is True
+
+
+# ── No password: the request must come from llamawatch's own page ─────────────
+# Loopback alone is not proof. Any web page open in a browser on the same
+# machine can reach 127.0.0.1, so the Origin and Host headers are checked too.
+
+def _local(headers):
+    return _req(host="127.0.0.1", headers=headers)
+
+
+def test_auth_off_own_page_allowed():
+    req = _local({"host": "localhost:8400", "origin": "http://localhost:8400"})
+    assert security.action_allowed(req, auth_enabled=False) is True
+
+
+def test_auth_off_foreign_site_blocked():
+    """A page on another website opening a WebSocket or posting to localhost."""
+    req = _local({"host": "localhost:8400", "origin": "https://evil.example"})
+    assert security.action_allowed(req, auth_enabled=False) is False
+
+
+def test_auth_off_other_local_port_blocked():
+    """Another app on this machine (localhost:3000) is a different origin."""
+    req = _local({"host": "localhost:8400", "origin": "http://localhost:3000"})
+    assert security.action_allowed(req, auth_enabled=False) is False
+
+
+def test_auth_off_null_origin_blocked():
+    """Sandboxed frames and file:// pages send Origin: null."""
+    req = _local({"host": "localhost:8400", "origin": "null"})
+    assert security.action_allowed(req, auth_enabled=False) is False
+
+
+def test_auth_off_cross_site_fetch_metadata_blocked():
+    req = _local({"host": "localhost:8400", "sec-fetch-site": "cross-site"})
+    assert security.action_allowed(req, auth_enabled=False) is False
+
+
+def test_auth_off_referer_fallback_blocked():
+    req = _local({"host": "localhost:8400", "referer": "https://evil.example/page"})
+    assert security.action_allowed(req, auth_enabled=False) is False
+
+
+def test_auth_off_script_without_origin_allowed():
+    """curl, scripts and agents send no Origin: they are not a browser attack."""
+    req = _local({"host": "127.0.0.1:8400"})
+    assert security.action_allowed(req, auth_enabled=False) is True
+
+
+def test_auth_off_ipv6_own_page_allowed():
+    req = _req(host="::1", headers={"host": "[::1]:8400", "origin": "http://[::1]:8400"})
+    assert security.action_allowed(req, auth_enabled=False) is True
+
+
+def test_auth_off_dns_rebinding_host_blocked():
+    """Rebinding: the browser connects to 127.0.0.1 but asks for the attacker's name."""
+    req = _local({"host": "evil.example:8400"})
+    assert security.is_local_request(req) is False
+    req = _local({"host": "evil.example:8400", "origin": "http://evil.example:8400"})
+    assert security.action_allowed(req, auth_enabled=False) is False
+
+
+@pytest.mark.parametrize("host", ["localhost", "localhost:8400", "LOCALHOST:8400", "localhost.:8400",
+                                  "127.0.0.1:8400", "127.0.0.2", "[::1]:8400", "0.0.0.0:8400",
+                                  "app.localhost:8400", ""])
+def test_local_host_header_names_accepted(host):
+    assert security.is_local_request(_local({"host": host} if host else {})) is True
+
+
+@pytest.mark.parametrize("host", ["evil.example", "192.168.1.20:8400", "localhost.evil.example",
+                                  "127.0.0.1.evil.example:8400", "mybox:8400"])
+def test_foreign_host_header_names_refused(host):
+    assert security.is_local_request(_local({"host": host})) is False
+
+
+# ── Password set: another app on this machine shares the cookie ───────────────
+
+def test_csrf_blocks_other_local_port_same_name():
+    req = _csrf_req(host="localhost:8451", origin="http://localhost:3000")
+    assert security.csrf_ok(req) is False
+
+
+def test_csrf_blocks_other_local_app_different_loopback_name():
+    req = _csrf_req(host="127.0.0.1:8451", origin="http://localhost:3000")
+    assert security.csrf_ok(req) is False
+
+
+def test_csrf_allows_own_page_on_loopback():
+    req = _csrf_req(host="localhost:8451", origin="http://localhost:8451")
+    assert security.csrf_ok(req) is True
+
+
+def test_csrf_allows_local_proxy_that_marks_itself():
+    """A local reverse proxy adds forwarding headers, which a web page cannot."""
+    req = _csrf_req(host="127.0.0.1:8451", origin="http://localhost:8080")
+    req.headers["x-forwarded-for"] = "127.0.0.1"
+    assert security.csrf_ok(req) is True
+
+
+def test_csrf_allows_forwarded_host_match():
+    req = _csrf_req(host="internal:8451", origin="https://dash.example.com")
+    req.headers["x-forwarded-host"] = "dash.example.com"
+    assert security.csrf_ok(req) is True
+
+
+def test_csrf_forwarded_host_does_not_excuse_other_site():
+    req = _csrf_req(host="internal:8451", origin="https://evil.com")
+    req.headers["x-forwarded-host"] = "dash.example.com"
+    assert security.csrf_ok(req) is False
