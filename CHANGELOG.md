@@ -2,6 +2,29 @@
 
 All notable changes to llamawatch are documented here.
 
+## 0.6.4 (2026-12-10)
+
+### Added
+- **`llamawatch --demo`.** Starts the dashboard on made-up data that ships
+  inside the package, so you can look around before setting anything up.
+  Nothing on your machine is read or changed, and every write is refused.
+  With uv there is nothing to install: `uvx llamawatch --demo`.
+- **Tests run on GitHub** for every change and pull request, on Python 3.10
+  to 3.13. A second job builds the package, installs it in a clean folder and
+  starts the demo. The README badge shows the live result.
+- **Dependabot** checks the Python packages and the GitHub Actions weekly.
+
+### Changed
+- **`cryptography` must now be 50.0 or newer.** Older releases have known
+  security advisories. It is only used to encrypt saved API keys.
+- The README opens with what llamawatch is, one picture and the install
+  line. The videos moved further down.
+- The demo data moved from `tests/ui/fixtures/` to `llamawatch/demo/`.
+  `--sample FILE` still works for your own snapshot files.
+
+### Fixed
+- A test that expected nothing to listen on port 9999 now picks a free port.
+
 ## 0.6.3 (2026-12-08)
 
 ### Security

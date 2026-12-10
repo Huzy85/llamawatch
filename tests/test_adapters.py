@@ -147,9 +147,17 @@ def test_friendly_name_lookup():
         assert adapter.model_friendly_name() == "some-other-model"
 
 
+def _closed_port() -> int:
+    """A port nothing is listening on (a fixed number can be in use on the test machine)."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def test_ollama_unreachable():
     """Ollama returns 'unreachable' when server is down."""
-    adapter = OllamaAdapter(url="http://localhost:9999", config={})
+    adapter = OllamaAdapter(url=f"http://127.0.0.1:{_closed_port()}", config={})
     assert adapter.health() == "unreachable"
 
 

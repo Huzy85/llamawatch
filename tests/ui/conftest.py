@@ -12,7 +12,7 @@ import pytest
 pw = pytest.importorskip("playwright.sync_api")
 
 ROOT = Path(__file__).resolve().parents[2]
-SNAP = Path(__file__).parent / "fixtures" / "snapshot.json"
+SNAP = Path(__file__).parent.parent.parent / "llamawatch" / "demo" / "snapshot.json"
 VIEWPORTS = [("phone", 390, 844), ("laptop", 1366, 768), ("fhd", 1920, 1080),
              ("qhd", 2560, 1440), ("uw", 3440, 1440), ("suw", 5120, 1440)]
 FROZEN = "2026-01-01T12:00:00Z"

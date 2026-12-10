@@ -52,6 +52,19 @@ async def _lifespan(app: FastAPI):
     snap = sample.current()
     _collector_registry = sample.SampleRegistry(snap.get("widgets", {})) if snap else CollectorRegistry()
     yield
+    _remove_demo_dir()
+
+
+def _remove_demo_dir() -> None:
+    """Delete the throwaway folder `llamawatch --demo` made, and nothing else."""
+    import shutil
+    import tempfile
+    d = os.environ.get("LLAMAWATCH_DEMO_DIR")
+    if not d:
+        return
+    path = Path(d).resolve()
+    if path.parent == Path(tempfile.gettempdir()).resolve() and path.name.startswith("llamawatch-demo-"):
+        shutil.rmtree(path, ignore_errors=True)
 
 
 app = FastAPI(title="llamawatch", docs_url=None, redoc_url=None, lifespan=_lifespan)

@@ -297,7 +297,7 @@ async def test_routes(client, env, monkeypatch):
 def test_sample_mode_serves_agents(monkeypatch):
     from pathlib import Path
     from llamawatch import config, sample, ws_hub
-    snap = Path(__file__).parent / "ui" / "fixtures" / "snapshot.json"
+    snap = Path(__file__).parent.parent / "llamawatch" / "demo" / "snapshot.json"
     monkeypatch.setenv(sample.ENV, str(snap))
     sample.reset(); config.reset_config(); ws_hub.reset_hub()
     config.load_config(config_dir=snap.parent)

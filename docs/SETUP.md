@@ -102,7 +102,7 @@ http://localhost:8400/studio
 To see every panel filled with made-up data before setting anything up:
 
 ```bash
-.venv/bin/llamawatch --sample tests/ui/fixtures/snapshot.json --port 8401
+.venv/bin/llamawatch --demo --port 8401
 ```
 
 Then open `http://localhost:8401/studio`. Demo mode refuses every change, so you can click around safely. Press Ctrl+C to stop it.

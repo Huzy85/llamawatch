@@ -5,6 +5,7 @@ tickets, settings and the notify hook."""
 import asyncio
 import json
 import subprocess
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
@@ -509,7 +510,7 @@ async def test_notify_fires_on_pending_request(client, tmp_path):
 
 # ── research audit line ──────────────────────────────────────────────────────
 def test_sample_fixture_has_approvals_data():
-    snap = json.loads(open("tests/ui/fixtures/snapshot.json").read())["rest"]
+    snap = json.loads(open(Path(__file__).parent.parent / "llamawatch" / "demo" / "snapshot.json").read())["rest"]
     assert snap["/api/approvals/summary"]["pending"] == len(snap["/api/approvals"]["pending"]) >= 2
     assert snap["/api/approvals"]["recent"] and snap["/api/audit"]["events"]
     assert {k["id"] for k in snap["/api/approvals"]["kinds"]} == {k for k, _, _ in approvals.KINDS}

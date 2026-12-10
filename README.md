@@ -1,39 +1,25 @@
 # llamawatch
 
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![Tests](https://github.com/Huzy85/llamawatch/actions/workflows/tests.yml/badge.svg)](https://github.com/Huzy85/llamawatch/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/llamawatch.svg)](https://pypi.org/project/llamawatch/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-1115%20passing-brightgreen.svg)]()
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+
+**The control room for a home AI box.** See what your models and agents are doing, what they cost, and approve what they change. One `pip install`, no database, no Prometheus stack.
 
 ![llamawatch Monitor page: model status, slots, gauges, containers, agents and chat (demo data)](docs/screenshots/monitor.png)
+
+```bash
+uvx llamawatch --demo        # look around on made-up data, nothing installed or changed
+pip install llamawatch       # then: llamawatch init && llamawatch
+```
 
 <p>
 <img src="docs/screenshots/approvals.png" width="49%" alt="Approvals page: waiting requests, rules and audit trail (demo data)">
 <img src="docs/screenshots/spend.png" width="49%" alt="Spend page: paid API spend next to free local tokens (demo data)">
 </p>
 
-_Screenshots use the built-in demo data (`--sample`)._
-
-### See it in action
-
-![A one-minute tour of every page in the sidebar, using demo data](docs/demo.gif)
-
-A tour of every sidebar page: Monitor, Research, Jobs, Approvals, Spend and Agents, all on made-up demo data. [Download the full-quality video (MP4, 11 MB)](https://github.com/Huzy85/llamawatch/raw/main/docs/demo.mp4).
-
-### Videos
-
-Three narrated walkthroughs, all on made-up demo data.
-
-**1. Install and set up (4:44)**
-
-https://github.com/user-attachments/assets/4a895aff-5c1a-4fdf-a8c5-a38baf5eeeef
-
-**2. Everything it does (2:08)**
-
-https://github.com/user-attachments/assets/60fcab9a-bc22-45c2-8b8d-d8acef7d5393
-
-**3. Research, approvals and spend (1:45)**
-
-https://github.com/user-attachments/assets/321b0f93-b319-429c-b512-8116a521e6e9
+_Screenshots use the built-in demo data (`llamawatch --demo`)._
 
 A self-hosted ops dashboard for people who run their own LLMs. Install with pip, point it at your llama.cpp or Ollama server, and get a browser-based control surface for everything: model health, slot occupancy, GPU stats, inference speed, your whole fleet of machines, Docker containers, a terminal, and chat — in one dense screen.
 
@@ -56,7 +42,7 @@ Open `http://localhost:8400/studio` in your browser.
 
 **New to this? Read the [setup guide](docs/SETUP.md).** It goes step by step from installing Python to every optional feature, with a check after each step, a troubleshooting list and a ready-made prompt for your AI assistant.
 
-Want to look around first? `.venv/bin/llamawatch --sample tests/ui/fixtures/snapshot.json` serves made-up demo data and refuses every write.
+Want to look around first? `~/llamawatch-env/bin/llamawatch --demo` serves made-up demo data and refuses every write. With [uv](https://docs.astral.sh/uv/) there is nothing to install: `uvx llamawatch --demo`.
 
 On first open, the settings panel guides you: add your LLM backend, add the machines you want to monitor, and (if it's reachable on your network) set a password. Everything else is optional.
 
@@ -66,6 +52,28 @@ Two ways to leave that door open — both need a password first:
 
 - **Binding to the network** (`0.0.0.0`) so another device can reach it.
 - **Putting it behind a reverse proxy or tunnel** (nginx, Caddy, Cloudflare Tunnel, Tailscale Serve or Funnel). The proxy connects from `127.0.0.1`, so to the app every proxied request *looks* local. llamawatch detects the forwarding headers a proxy adds and treats those requests as remote — so with no password, a proxied request is refused rather than silently trusted. Set a password from a genuine localhost session (on the machine, or over an SSH tunnel) before exposing it this way.
+
+## See It in Action
+
+![A one-minute tour of every page in the sidebar, using demo data](docs/demo.gif)
+
+A tour of every sidebar page: Monitor, Research, Jobs, Approvals, Spend and Agents, all on made-up demo data. [Download the full-quality video (MP4, 11 MB)](https://github.com/Huzy85/llamawatch/raw/main/docs/demo.mp4).
+
+### Videos
+
+Three narrated walkthroughs, all on made-up demo data.
+
+**1. Install and set up (4:44)**
+
+https://github.com/user-attachments/assets/4a895aff-5c1a-4fdf-a8c5-a38baf5eeeef
+
+**2. Everything it does (2:08)**
+
+https://github.com/user-attachments/assets/60fcab9a-bc22-45c2-8b8d-d8acef7d5393
+
+**3. Research, approvals and spend (1:45)**
+
+https://github.com/user-attachments/assets/321b0f93-b319-429c-b512-8116a521e6e9
 
 ## The Monitor Page
 
@@ -268,7 +276,7 @@ python -m llamawatch --port 8400
 ### Running Tests
 
 ```bash
-python -m pytest -q          # unit and API tests (about 950)
+python -m pytest -q          # unit and API tests (about 1,000)
 ```
 
 Browser tests drive the real pages in headless Chromium against the demo data, at screen sizes from a phone to a 5120px ultrawide, and compare against reference screenshots in `tests/ui/reference/`:
@@ -317,7 +325,8 @@ llamawatch/
 │   ├── auth.py              # Argon2id auth, disk-persisted sessions
 │   ├── auto_detect.py       # System scanning for `init`
 │   ├── sse.py               # Server-Sent Events stream
-│   ├── sample.py            # Demo-data mode (--sample)
+│   ├── sample.py            # Demo-data mode (--demo, --sample FILE)
+│   ├── demo/                # Made-up demo data shipped in the package
 │   ├── approvals.py         # Approval gate, rules, blocklist, tokens
 │   ├── jobs.py / spend.py / spend_providers.py / agents.py
 │   ├── research/            # Research pipeline (search, fetch, rank, write, verify)

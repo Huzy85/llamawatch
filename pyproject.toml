@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llamawatch"
-version = "0.6.3"
-description = "Self-hosted ops dashboard for local LLMs"
+version = "0.6.4"
+description = "The control room for a home AI box: models, agents, cost and approvals in one self-hosted dashboard"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.10"
@@ -23,7 +23,7 @@ dependencies = [
     "httpx>=0.28",
     "uvicorn[standard]>=0.41",
     "argon2-cffi>=23.1",
-    "cryptography>=42.0",
+    "cryptography>=50.0",
     "sse-starlette>=2.1",
     "aiofiles>=23.0",
     "python-multipart>=0.0.32",
@@ -46,7 +46,7 @@ Issues = "https://github.com/Huzy85/llamawatch/issues"
 include = ["llamawatch*"]
 
 [tool.setuptools.package-data]
-llamawatch = ["static/**/*", "config.json"]
+llamawatch = ["static/**/*", "config.json", "demo/*.json"]
 
 [tool.pytest.ini_options]
 markers = ["ui: browser tests (run with: pytest -m ui tests/ui)"]

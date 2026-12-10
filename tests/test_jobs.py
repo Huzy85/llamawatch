@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from llamawatch import jobs
 from llamawatch.routes import jobs as jobs_routes
 
-FIXTURE = Path(__file__).parent / "ui" / "fixtures" / "snapshot.json"
+FIXTURE = Path(__file__).parent.parent / "llamawatch" / "demo" / "snapshot.json"
 
 
 # ── schedule words ───────────────────────────────────────────────────

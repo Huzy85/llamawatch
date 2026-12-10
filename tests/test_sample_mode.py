@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-FIX = Path(__file__).parent / "ui" / "fixtures"
+FIX = Path(__file__).parent.parent / "llamawatch" / "demo"
 SNAP = FIX / "snapshot.json"
 
 
@@ -98,3 +98,49 @@ def test_fixtures_hold_nothing_personal(f):
     text = (FIX / f).read_text()
     json.loads(text)
     assert not FORBIDDEN.search(text), FORBIDDEN.search(text).group(0)
+
+
+def test_demo_flag_serves_packaged_data(tmp_path):
+    """`llamawatch --demo` works from any folder, with no path to a data file."""
+    import socket
+    import subprocess
+    import sys
+    import urllib.request
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    import tempfile
+    before = set(Path(tempfile.gettempdir()).glob("llamawatch-demo-*"))
+    proc = subprocess.Popen([sys.executable, "-m", "llamawatch", "--demo", "--port", str(port)],
+                            cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        body = None
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/models", timeout=2) as r:
+                    body = json.loads(r.read())
+                break
+            except OSError:
+                time.sleep(0.1)
+        assert body and body["models"][0]["model_id"] == "demo-model-30b"
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/settings", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=2)
+            refused = False
+        except urllib.error.HTTPError as e:
+            refused = e.code in (403, 405)
+        assert refused, "demo mode must refuse writes"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=15)
+    assert list(tmp_path.iterdir()) == []   # nothing written where it was started
+    # the throwaway demo folder is gone once the demo stops
+    assert set(Path(tempfile.gettempdir()).glob("llamawatch-demo-*")) - before == set()
+
+
+def test_demo_files_are_declared_as_package_data():
+    pyproject = (Path(__file__).parent.parent / "pyproject.toml").read_text()
+    assert '"demo/*.json"' in pyproject
+    for name in ("snapshot.json", "config.local.json"):
+        assert (FIX / name).is_file()
