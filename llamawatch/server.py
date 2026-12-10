@@ -220,12 +220,6 @@ def _local_machine_name() -> str:
     return socket.gethostname().split(".")[0].upper()
 
 
-def _pr_db() -> Path | None:
-    """Path to the articles SQLite DB from config, or None when not configured."""
-    p = load_config().get("press_room_db")
-    return Path(os.path.expanduser(p)) if p else None
-
-
 # ── PWA assets (registered before the static mount so they take precedence) ───
 
 @app.get("/static/manifest.json")

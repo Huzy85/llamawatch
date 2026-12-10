@@ -66,7 +66,7 @@ def test_settings_passthrough_uses_fixture_config(sample_client):
 
 
 def test_unknown_api_get_is_404(sample_client):
-    assert sample_client.get("/api/press-room/search").status_code == 404
+    assert sample_client.get("/api/no-such-endpoint").status_code == 404
 
 
 @pytest.mark.parametrize("method,path", [("post", "/api/quick-action/x"), ("put", "/api/settings"),

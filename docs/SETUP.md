@@ -489,7 +489,7 @@ curl -s "http://localhost:8888/search?q=test&format=json" | head -c 200
 
 ### Knowledge page
 
-The Knowledge view has three tabs, each switched on by its own source.
+The Knowledge view has two sections: Docs and Files.
 
 **Files** works with no setup. Upload sends files to `~/inbox` on the llamawatch computer. To hand a file to your phone, copy it into `~/inbox/llamawatch-share/` and it appears with a download button. Change the folders with `inbox_path` and `share_path` in `config.local.json`.
 
@@ -501,52 +501,6 @@ The Knowledge view has three tabs, each switched on by its own source.
   { "path": "~/projects/my-app/docs", "label": "My app" }
 ]
 ```
-
-**Library** shows the collections in a ChromaDB vector database (version 1.0 or newer):
-
-```json
-"widgets": {
-  "config": {
-    "library": { "chromadb_url": "http://localhost:8000" }
-  }
-}
-```
-
-If you also run a search service for your documents, its address goes at the top level. llamawatch calls `<hub_url>/docs?q=...` and sends the key file's contents as the `X-API-Key` header:
-
-```json
-"hub_url": "http://localhost:8300",
-"hub_api_key_path": "~/.config/my-hub/key.txt"
-```
-
-**Intel** shows an optional articles feed that you fill from your own scripts.
-
-*Articles* reads a SQLite file:
-
-```json
-"press_room_db": "~/data/articles.db"
-```
-
-The file needs this table. Every column, including `last_written_at`, must exist, or the list stays empty even when the table has rows.
-
-```sql
-CREATE TABLE articles (
-    id TEXT PRIMARY KEY,
-    topic_key TEXT,
-    title TEXT,
-    hook TEXT,
-    analysis TEXT,
-    predictions TEXT,
-    signal_card TEXT,
-    topic_display TEXT,
-    tier INTEGER DEFAULT 0,
-    is_read INTEGER DEFAULT 0,
-    created_at TEXT,
-    last_written_at TEXT
-);
-```
-
-If the articles feed is not set, the Intel tab says so and the Knowledge view opens on Library.
 
 ### Chat attachments (PDF and Word)
 
@@ -606,9 +560,6 @@ python3 -m json.tool ~/.config/llamawatch/config.local.json > /dev/null && echo 
 | `docs_roots` | Folders for the Docs tab | `[{"path": "~/notes", "label": "Notes"}]` |
 | `inbox_path` | Where uploads go (default `~/inbox`) | `"~/inbox"` |
 | `share_path` | Files offered for download (default `<inbox>/llamawatch-share`) | `"~/inbox/share"` |
-| `widgets.config.library.chromadb_url` | ChromaDB for the Library tab | `"http://localhost:8000"` |
-| `hub_url`, `hub_api_key_path` | Document search service for the Library tab | `"http://localhost:8300"` |
-| `press_room_db` | SQLite articles file for Intel | `"~/data/articles.db"` |
 | `temp_log_path` | Temperature history file | `"~/logs/temp-monitor.jsonl"` |
 | `research.search.provider` | Research search engine: `searxng`, `brave`, `tavily`, `duckduckgo` | `"brave"` |
 | `research.search.fallback` | Backup engine (default `duckduckgo`) | `"duckduckgo"` |
@@ -656,7 +607,7 @@ python3 -m json.tool ~/.config/llamawatch/config.local.json > /dev/null && echo 
 
 **Voice button does nothing.** Use Chrome or Edge, and open the dashboard on `localhost` or over `https://`.
 
-**Intel or Library says "not set up".** Add the setting to `config.local.json` and restart. See [Knowledge page](#knowledge-page).
+**Docs says "No docs found".** Add `docs_roots` to `config.local.json` and restart. See [Knowledge page](#knowledge-page).
 
 **I edited config.local.json and nothing changed.** Restart llamawatch. If it won't start, the file has a typo: run the `json.tool` check above, or restore your backup.
 

@@ -1,13 +1,11 @@
-"""Tests for the Knowledge-page search/filter endpoints:
-- GET /api/press-room/search
-- GET /api/library/search
+"""Tests for the Knowledge-page endpoints:
+- the removed personal panels stay removed
 - GET /api/docs/tree
 - GET /api/docs/file
 """
 
 import os
 import json
-import sqlite3
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -23,7 +21,7 @@ import llamawatch.config as config_mod
 def auth_disabled_config(tmp_path):
     """Load a tmp config with auth disabled for every test in this module.
 
-    These endpoints (/api/docs/*, /api/press-room/*) sit behind the auth
+    These endpoints (/api/docs/*) sit behind the auth
     middleware, which returns 401 unless the loaded config disables auth.
     """
     defaults = {
@@ -55,234 +53,22 @@ def _safe_cwd():
         return safe
 
 
-def _make_articles_db(path: Path, rows: list) -> None:
-    con = sqlite3.connect(path)
-    con.execute(
-        """CREATE TABLE articles (
-            id TEXT PRIMARY KEY,
-            topic_key TEXT,
-            title TEXT,
-            hook TEXT,
-            analysis TEXT,
-            predictions TEXT,
-            signal_card TEXT,
-            topic_display TEXT,
-            tier INTEGER DEFAULT 0,
-            is_read INTEGER DEFAULT 0,
-            created_at TEXT,
-            updated_at TEXT
-        )"""
-    )
-    con.executemany(
-        "INSERT INTO articles (id, topic_key, title, tier, is_read, created_at) VALUES (?,?,?,?,?,?)",
-        rows,
-    )
-    con.commit()
-    con.close()
+# ── removed panels ───────────────────────────────────────────────────────
 
-
-# ── press-room search ─────────────────────────────────────────────────────
-
-def test_press_room_search_empty_q_returns_latest():
-    """Empty q returns latest articles."""
+@pytest.mark.parametrize("path", [
+    "/api/press-room/search",
+    "/api/library/hub-search?q=x",
+    "/api/library/search?q=x",
+    "/api/library/shelves",
+    "/api/knowledge/sources",
+])
+def test_personal_panel_routes_are_gone(path):
+    """The news feed and library panels are not part of the public package."""
     _safe_cwd()
     from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
     from llamawatch.server import app
 
-    db_file = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    db_file.close()
-    db = Path(db_file.name)
-    try:
-        _make_articles_db(db, [
-            ("id1", "topic:ai",      "AI Release",   0, 0, "2026-01-03T10:00:00+00:00"),
-            ("id2", "topic:geo",     "Geo Sitrep",   1, 0, "2026-01-02T10:00:00+00:00"),
-            ("id3", "topic:finance", "Finance News", 0, 0, "2026-01-01T10:00:00+00:00"),
-        ])
-        with mock.patch.object(rf, "_articles_db", return_value=db):
-            client = TestClient(app)
-            resp = client.get("/api/press-room/search")
-    finally:
-        db.unlink(missing_ok=True)
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "articles" in data
-    assert data["total"] == 3
-    assert len(data["articles"]) == 3
-    # Most-recent first
-    assert data["articles"][0]["title"] == "AI Release"
-    # Each article has required fields
-    for a in data["articles"]:
-        assert "id" in a
-        assert "title" in a
-        assert "status" in a
-        assert "when" in a
-
-
-def test_press_room_search_keyword_filters():
-    """q= filters by title."""
-    _safe_cwd()
-    from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
-    from llamawatch.server import app
-
-    db_file = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    db_file.close()
-    db = Path(db_file.name)
-    try:
-        _make_articles_db(db, [
-            ("id1", "topic:ai",  "AI Release",   0, 0, "2026-01-03T10:00:00+00:00"),
-            ("id2", "topic:geo", "Geo Sitrep",   1, 0, "2026-01-02T10:00:00+00:00"),
-            ("id3", "topic:ai",  "Another AI",   0, 0, "2026-01-01T10:00:00+00:00"),
-        ])
-        with mock.patch.object(rf, "_articles_db", return_value=db):
-            client = TestClient(app)
-            resp = client.get("/api/press-room/search?q=ai")
-    finally:
-        db.unlink(missing_ok=True)
-
-    assert resp.status_code == 200
-    data = resp.json()
-    titles = [a["title"] for a in data["articles"]]
-    assert "AI Release" in titles
-    assert "Another AI" in titles
-    assert "Geo Sitrep" not in titles
-
-
-def test_press_room_search_missing_db():
-    """Missing DB returns empty list, not a 500."""
-    _safe_cwd()
-    from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
-    from llamawatch.server import app
-
-    with mock.patch.object(rf, "_articles_db", return_value=Path("/nonexistent/articles.db")):
-        client = TestClient(app)
-        resp = client.get("/api/press-room/search?q=anything")
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["articles"] == []
-
-
-def test_knowledge_sources_reports_what_is_set_up(tmp_path):
-    """Fresh install: no Intel source. A real articles DB turns it on."""
-    _safe_cwd()
-    from fastapi.testclient import TestClient
-    import llamawatch.server as srv
-    from llamawatch.server import app
-
-    client = TestClient(app)
-    assert client.get("/api/knowledge/sources").json() == {"press_room": False}
-
-    db = tmp_path / "articles.db"
-    _make_articles_db(db, [])
-    with mock.patch.object(srv, "_pr_db", return_value=db):
-        assert client.get("/api/knowledge/sources").json() == {"press_room": True}
-
-    with mock.patch.object(srv, "_pr_db", return_value=tmp_path / "missing.db"):
-        assert client.get("/api/knowledge/sources").json()["press_room"] is False
-
-
-def test_press_room_search_limit():
-    """limit param is respected."""
-    _safe_cwd()
-    from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
-    from llamawatch.server import app
-
-    db_file = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    db_file.close()
-    db = Path(db_file.name)
-    try:
-        rows = [
-            (f"id{i}", "topic:t", f"Article {i}", 0, 0, f"2026-01-{i:02d}T10:00:00+00:00")
-            for i in range(1, 11)
-        ]
-        _make_articles_db(db, rows)
-        with mock.patch.object(rf, "_articles_db", return_value=db):
-            client = TestClient(app)
-            resp = client.get("/api/press-room/search?limit=3")
-    finally:
-        db.unlink(missing_ok=True)
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert len(data["articles"]) == 3
-    assert data["total"] == 10
-
-
-# ── library search ────────────────────────────────────────────────────────
-
-def test_library_search_hub_unreachable():
-    """Graceful empty result when Hub is unreachable."""
-    _safe_cwd()
-    import urllib.error
-    from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
-    from llamawatch.server import app
-
-    def _bad_urlopen(*a, **kw):
-        raise urllib.error.URLError("connection refused")
-
-    with mock.patch.object(rf, "_hub_config", return_value=("http://hub.local:8300", "testkey")), \
-         mock.patch("urllib.request.urlopen", side_effect=_bad_urlopen):
-        client = TestClient(app)
-        resp = client.get("/api/library/hub-search?q=python")
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["results"] == []
-    assert "error" in data
-    assert "unreachable" in data["error"]
-
-
-def test_library_search_returns_results():
-    """Returns parsed results from Hub JSON."""
-    _safe_cwd()
-    from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
-    from llamawatch.server import app
-
-    hub_payload = json.dumps([
-        {"title": "FastAPI docs", "text": "FastAPI is a modern web framework", "source": "docs/fastapi.md", "score": 0.9},
-        {"title": "Python basics", "text": "Python is easy", "source": "docs/python.md", "score": 0.7},
-    ]).encode()
-
-    class _FakeResp:
-        def read(self): return hub_payload
-        def __enter__(self): return self
-        def __exit__(self, *a): pass
-
-    with mock.patch.object(rf, "_hub_config", return_value=("http://hub.local:8300", "testkey")), \
-         mock.patch("urllib.request.urlopen", return_value=_FakeResp()):
-        client = TestClient(app)
-        resp = client.get("/api/library/hub-search?q=python")
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert len(data["results"]) == 2
-    assert data["results"][0]["title"] == "FastAPI docs"
-    assert data["results"][0]["snippet"] == "FastAPI is a modern web framework"
-    assert data["results"][0]["source"] == "docs/fastapi.md"
-
-
-def test_library_search_no_hub_configured():
-    """Returns an error result when no hub is configured."""
-    _safe_cwd()
-    from fastapi.testclient import TestClient
-    import llamawatch.routes_framework as rf
-    from llamawatch.server import app
-
-    with mock.patch.object(rf, "_hub_config", return_value=(None, "")):
-        client = TestClient(app)
-        resp = client.get("/api/library/hub-search?q=test")
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["results"] == []
-    assert "error" in data
+    assert TestClient(app).get(path).status_code == 404
 
 
 # ── docs tree ─────────────────────────────────────────────────────────────

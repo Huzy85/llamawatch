@@ -46,7 +46,7 @@ class CollectorRegistry:
     def _base_widget_id(self, instance_id: str) -> str:
         """Extract the base widget ID from an instance ID.
 
-        'weather:abc123' -> 'weather', 'system' -> 'system'
+        'mywidget:abc123' -> 'mywidget', 'system' -> 'system'
         """
         return instance_id.split(":")[0]
 
@@ -147,7 +147,7 @@ class CollectorRegistry:
 
         Returns ``{widget_id: data}`` on success or ``{widget_id: {}}`` on
         failure.  The returned key is always the original *widget_id* passed
-        in (which may be a multi-instance id like ``weather:abc123``).
+        in (which may be a multi-instance id like ``mywidget:abc123``).
         """
         cfg = config or self._config
         base_id = self._base_widget_id(widget_id)

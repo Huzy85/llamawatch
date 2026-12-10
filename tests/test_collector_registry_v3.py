@@ -4,31 +4,31 @@ from llamawatch.collectors import CollectorRegistry
 
 
 def test_manifest_includes_config_schema():
-    config = {"widgets": {"enabled": ["weather"], "config": {}}, "backends": []}
+    config = {"widgets": {"enabled": ["logs"], "config": {}}, "backends": []}
     registry = CollectorRegistry(config)
     manifest = registry.get_manifest()
-    weather = [w for w in manifest if w["id"] == "weather"][0]
-    assert "config_schema" in weather
-    assert "icon" in weather
-    assert "description" in weather
-    assert weather.get("config_required") is True
+    logs = [w for w in manifest if w["id"] == "logs"][0]
+    assert "config_schema" in logs
+    assert "icon" in logs
+    assert "description" in logs
+    assert logs.get("config_required") is True
 
 
 def test_multi_instance_enabled():
     config = {
         "widgets": {
-            "enabled": ["weather", "weather:abc123"],
+            "enabled": ["logs", "logs:abc123"],
             "config": {
-                "weather": {"lat": 51.5, "lon": -0.12},
-                "weather:abc123": {"lat": 40.7, "lon": -74.0},
+                "logs": {"sources": []},
+                "logs:abc123": {"sources": []},
             },
         },
         "backends": [],
     }
     registry = CollectorRegistry(config)
     enabled = registry.get_enabled()
-    weather_instances = [e for e in enabled if e.startswith("weather")]
-    assert len(weather_instances) == 2
+    logs_instances = [e for e in enabled if e.startswith("logs")]
+    assert len(logs_instances) == 2
 
 
 def test_single_instance_no_duplicate():
@@ -50,11 +50,11 @@ def test_manifest_has_icon_for_all_collectors():
         assert "multi_instance" in item, f"Collector {item['id']} missing multi_instance"
 
 
-def test_manifest_weather_is_multi_instance():
+def test_manifest_logs_is_multi_instance():
     registry = CollectorRegistry()
     manifest = registry.get_manifest()
-    weather = [w for w in manifest if w["id"] == "weather"][0]
-    assert weather["multi_instance"] is True
+    logs = [w for w in manifest if w["id"] == "logs"][0]
+    assert logs["multi_instance"] is True
 
 
 def test_manifest_system_is_single_instance():
@@ -64,29 +64,35 @@ def test_manifest_system_is_single_instance():
     assert system["multi_instance"] is False
 
 
-def test_email_credentials_required():
+def test_credentials_required_reaches_manifest():
+    import types
     registry = CollectorRegistry()
-    manifest = registry.get_manifest()
-    email_item = [w for w in manifest if w["id"] == "email"][0]
-    assert email_item.get("credentials_required") is True
+    registry._collectors["mailbox"] = types.SimpleNamespace(
+        WIDGET_ID="mailbox", WIDGET_NAME="Mailbox",
+        WIDGET_CREDENTIALS_REQUIRED=True,
+        WIDGET_CREDENTIALS_HELP="Add the login to config.local.json",
+    )
+    item = [w for w in registry.get_manifest() if w["id"] == "mailbox"][0]
+    assert item.get("credentials_required") is True
+    assert "config.local.json" in item["credentials_help"]
 
 
 def test_get_enabled_returns_instance_ids_for_multi():
-    """get_enabled() should return instance IDs (e.g. 'weather:abc123'), not modules."""
+    """get_enabled() should return instance IDs (e.g. 'logs:abc123'), not modules."""
     config = {
         "widgets": {
-            "enabled": ["weather", "weather:abc123"],
+            "enabled": ["logs", "logs:abc123"],
             "config": {
-                "weather": {"lat": 51.5, "lon": -0.12},
-                "weather:abc123": {"lat": 40.7, "lon": -74.0},
+                "logs": {"sources": []},
+                "logs:abc123": {"sources": []},
             },
         },
         "backends": [],
     }
     registry = CollectorRegistry(config)
     enabled = registry.get_enabled()
-    assert "weather" in enabled
-    assert "weather:abc123" in enabled
+    assert "logs" in enabled
+    assert "logs:abc123" in enabled
 
 
 def test_get_enabled_strips_invalid_single_instance_duplicates():

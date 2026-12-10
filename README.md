@@ -87,7 +87,7 @@ Within the Monitor page, the views work as a carousel. Swipe, use the arrow keys
 |------|--------------|
 | **Command** | The inference engine at a glance — active model name, slot occupancy pips, an animated status orb (idle / generating / swapping, with step-by-step swap progress), live system gauges (CPU/RAM/temp/disk), real-time inference speed (tokens/s, latency percentiles), network throughput, GPU utilisation/VRAM, per-machine memory, background agent status, and **quick-action buttons**. |
 | **System** | Hardware for every machine in your fleet — CPU and RAM gauges, temperature/disk/load bars, Docker containers with start/stop/restart, top-process breakdowns, and anomaly alerts. |
-| **Knowledge** | Optional data sources — an articles/news feed, your RAG knowledge base, a markdown docs browser, and file upload/download. Each section appears only if you've configured its source. |
+| **Knowledge** | A markdown docs browser for folders you choose, and file upload/download between the server and your phone or laptop. |
 
 **Quick-action buttons** are one-click shell commands you define in Settings → Studio. Give each button a label, icon, and shell command — anything from restarting a service to running a script — and it appears as a button on the Command view. All actions are gated by the same auth/localhost rule as the rest of the dashboard.
 
@@ -145,25 +145,7 @@ Add multiple backends; the dashboard shows them all.
 
 All off by default, and their panels stay hidden until set up. Most are set in `config.local.json`; the [setup guide](docs/SETUP.md#level-6-optional-extras) has the exact lines to add.
 
-- **Articles feed** — a SQLite articles/news DB. Set `press_room_db` in `config.local.json` to the path of your SQLite file. Every column below must exist, or the list stays empty. Expected table:
-  ```sql
-  CREATE TABLE articles (
-      id TEXT PRIMARY KEY,
-      topic_key TEXT,
-      title TEXT,
-      hook TEXT,
-      analysis TEXT,
-      predictions TEXT,
-      signal_card TEXT,
-      topic_display TEXT,
-      tier INTEGER DEFAULT 0,
-      is_read INTEGER DEFAULT 0,
-      created_at TEXT,
-      last_written_at TEXT
-  );
-  ```
 - **Web search** — a SearXNG instance with JSON output turned on (Settings → General)
-- **Knowledge base** — ChromaDB 1.0 or newer, plus an optional search hub
 - **Docs browser** — markdown files from the folders in `docs_roots`
 - **File transfer** — upload to an inbox, download from a share folder
 
@@ -292,8 +274,8 @@ The test suite covers:
 
 - **Config** — two-file merge, hot-reload, credential redaction, env-var overrides, deep merge
 - **Adapters** — llama.cpp, Ollama, and OpenAI-compatible backend adapters
-- **Collectors** — GPU, logs viewer, resource hogs, inference speed and latency percentiles, power estimation, network speed, email (IMAP paths, RFC 2047, PGP skip, cache TTL), model status (swap-lock parsing, KV cache, generating detection), slots (multi-backend), token usage (SQLite DB, /metrics snapshots, Claude Code JSONL), fleet (local + SSH remotes), anomaly correlation, auto-detect
-- **API & routing** — settings (round-trip, secret encryption, credential redaction), actions, Docker (local + remote SSH injection hardening), connections CRUD, knowledge search endpoints, press-room search (LIKE wildcard handling), SSE streaming, smoke/wiring regression
+- **Collectors** — GPU, logs viewer, resource hogs, inference speed and latency percentiles, power estimation, network speed, model status (swap-lock parsing, KV cache, generating detection), slots (multi-backend), token usage (SQLite DB, /metrics snapshots, Claude Code JSONL), fleet (local + SSH remotes), anomaly correlation, auto-detect
+- **API & routing** — settings (round-trip, secret encryption, credential redaction), actions, Docker (local + remote SSH injection hardening), connections CRUD, knowledge and docs endpoints, SSE streaming, smoke/wiring regression
 - **Security** — localhost gate, cross-site WebSocket and write refusal, DNS rebinding refusal, action gating, WebSocket auth, secrets vault + credential encryption, auth hashing, session persistence (corrupt store, expiry, save failure), docs path traversal blocked, symlink-outside-root blocked
 - **Hub & registry** — WebSocket hub (compute\_diff: non-serialisable values, key ordering, NaN), collector registry (multi-instance, config schemas), adapter registry rebuild
 - **Pages** — research pipeline, web fetching and source trust, jobs (timers, cron, add/edit/delete), approvals (rules, blocklist, tokens, expiry), spend ledger, agent run replay, sample mode

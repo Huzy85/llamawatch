@@ -5,7 +5,7 @@ Each module exposes an ``APIRouter`` named ``router`` that ``server.py`` mounts.
 Routes reach shared application state (``_config``, ``_adapters``,
 ``_collector_registry``), patchable dependencies, and shared helpers through the
 ``srv`` proxy defined here — e.g. ``srv._config``, ``srv.create_adapter(...)``,
-``srv._pr_db()``. The proxy resolves ``llamawatch.server`` lazily on first
+``srv._local_machine_name()``. The proxy resolves ``llamawatch.server`` lazily on first
 attribute access (request time), so importing a route module never triggers
 ``server.py`` initialisation and the import works in any order — no circular
 import. Tests that patch ``llamawatch.server.*`` are unaffected because the

@@ -410,72 +410,8 @@
       <div class="view" id="view-2" data-view="knowledge">
         <div id="knowledge-region">
 
-          <!-- Tab strip — 2 tabs -->
-          <div id="know-tabs">
-            <button class="know-tab know-tab-active" data-panel="intel">INTEL</button>
-            <button class="know-tab" data-panel="library">LIBRARY</button>
-          </div>
-
-          <!-- Panel 1: INTEL — Press Room -->
-          <div id="know-panel-intel" class="know-panel know-panel-active">
-            <div id="intel-split">
-
-              <!-- Left: Press Room -->
-              <div id="intel-pressroom" data-panel="press_room">
-                <div class="know-col-hdr">
-                  <span class="know-col-title">PRESS ROOM</span>
-                  <span class="know-section-sub" id="pr-sub"></span>
-                  <div class="know-search-bar" id="pr-search-bar" style="margin-left:auto">
-                    <input type="search" id="pr-search-input" class="know-search-input" placeholder="Search…" autocomplete="off" spellcheck="false">
-                    <button class="know-toggle-btn know-toggle-active" id="pr-toggle-latest">Latest</button>
-                    <button class="know-toggle-btn" id="pr-toggle-all">All</button>
-                  </div>
-                </div>
-                <div id="pressroom-feed" class="know-feed">
-                  <div class="know-empty-state know-empty-state-sm">
-                    <div class="know-empty-icon">▤</div>
-                    <div class="know-empty-title">No articles yet</div>
-                  </div>
-                </div>
-              </div>
-
-            </div><!-- #intel-split -->
-            <div id="intel-none" class="know-empty-state">
-              <div class="know-empty-title">Nothing set up for Intel yet</div>
-              <div class="know-empty-sub">Intel shows articles from a Press Room database (<code>press_room_db</code>). Add it to <code>config.local.json</code> and restart; <a href="https://github.com/Huzy85/llamawatch/blob/main/docs/SETUP.md#knowledge-page" target="_blank" rel="noopener">the setup guide</a> shows how.</div>
-            </div>
-          </div>
-
-          <!-- Panel 2: LIBRARY + DOCS + FILES -->
-          <div id="know-panel-library" class="know-panel">
-            <!-- Library stats + search -->
-            <div class="know-sub-section" data-panel="library">
-              <div class="know-sub-section-hdr">
-                <span class="know-section-title">LIBRARY</span>
-                <span class="know-section-sub">RAG knowledge base</span>
-                <div id="library-stats" class="lib-stats-row">
-                  <div class="lib-stat-cell"><span class="lib-stat-val" id="lib-chunks">—</span><span class="lib-stat-lbl">chunks</span></div>
-                  <div class="lib-stat-cell"><span class="lib-stat-val" id="lib-docs">—</span><span class="lib-stat-lbl">docs</span></div>
-                  <div class="lib-stat-cell"><span class="lib-stat-val" id="lib-collections">—</span><span class="lib-stat-lbl">collections</span></div>
-                </div>
-              </div>
-              <div class="know-search-bar" id="lib-search-bar">
-                <input type="search" id="lib-search-input" class="know-search-input" placeholder="Search RAG library…" autocomplete="off" spellcheck="false">
-              </div>
-              <div id="lib-search-results" class="know-feed know-feed-compact" style="display:none"></div>
-              <div class="section-label" style="margin:8px 12px 4px">COLLECTION BREAKDOWN</div>
-              <div id="lib-segment-bar-wrap">
-                <div id="lib-segment-bar"></div>
-                <div id="lib-segment-legend"></div>
-              </div>
-              <div id="library-feed" class="know-feed know-feed-compact">
-                <div class="know-empty-state know-empty-state-sm">
-                  <div class="know-empty-icon">◈</div>
-                  <div class="know-empty-title">Hub offline or no data</div>
-                </div>
-              </div>
-            </div>
-
+          <!-- Docs and files -->
+          <div id="know-panel-files" class="know-panel know-panel-active">
             <!-- Docs browser -->
             <div class="know-sub-section" data-panel="docs">
               <div class="know-sub-section-hdr">
@@ -519,8 +455,6 @@
             </div>
 
           </div>
-
-          <!-- FILES section is now inside the library panel below -->
 
         </div><!-- #knowledge-region -->
       </div><!-- .view#view-2 -->

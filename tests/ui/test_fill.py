@@ -63,18 +63,6 @@ def test_history_draws_a_line_for_every_card(page_at):
     assert page.locator("#wh-svg polyline").count() == cards == 4
 
 
-def test_press_room_fills_column(page_at):
-    page = page_at(5120, 1440)
-    page.wait_for_function("document.querySelectorAll('#pressroom-feed > *').length > 5", timeout=15000)
-    page.wait_for_timeout(600)
-    gap = page.evaluate("""() => {
-      const col = document.getElementById('intel-pressroom').getBoundingClientRect();
-      const items = document.getElementById('pressroom-feed').children;
-      return Math.round(col.bottom - Math.min(col.bottom, items[items.length - 1].getBoundingClientRect().bottom));
-    }""")
-    assert gap <= MAX_GAP, f"{gap}px blank under the press room list"
-
-
 def test_history_scale_fits_the_data(page_at):
     """Lines should use most of the chart height, not sit in the bottom half."""
     page = page_at(2560, 1440)

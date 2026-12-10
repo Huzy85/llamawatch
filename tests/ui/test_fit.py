@@ -69,22 +69,16 @@ def test_docker_list_shows_whole_rows(page_at, name, w, h):
     assert page.evaluate(_CUT_ROWS) == [], f"{name}: docker row cut in half at the list's bottom edge"
 
 
-_FEED_CUT = """() => {
-  const t = document.getElementById('pressroom-feed');
-  const r = t.getBoundingClientRect();
-  return [...t.children].map(k => k.getBoundingClientRect())
-    .filter(k => k.top < r.bottom - 1 && k.bottom > r.bottom + 1).length;
-}"""
-
-
-@pytest.mark.parametrize("name,w,h", [v for v in VIEWPORTS if v[0] != "phone"])
-def test_press_room_shows_whole_rows(page_at, name, w, h):
-    page = page_at(w, h)
-    if page.is_visible("#view-nav"):
-        page.click(".view-dot[data-view='2']")
-    page.wait_for_function("document.querySelectorAll('#pressroom-feed > *').length > 10", timeout=15000)
-    page.wait_for_timeout(2500)
-    assert page.evaluate(_FEED_CUT) == 0, f"{name}: press room row cut in half at the bottom"
+def test_knowledge_shows_docs_and_files_without_tabs(page_at):
+    page = page_at(1920, 1080)
+    page.click(".view-dot[data-view='2']")
+    page.wait_for_timeout(800)
+    assert page.locator("#know-tabs").count() == 0
+    assert page.is_visible("[data-panel='docs']")
+    assert page.is_visible("[data-panel='files']")
+    page.wait_for_function(
+        "!!document.querySelector('#file-download-list .file-dl-row, #file-download-list .know-empty-state')",
+        timeout=15000)
 
 
 def test_phone_network_row_not_squashed(page_at):

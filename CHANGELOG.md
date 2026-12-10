@@ -2,6 +2,15 @@
 
 All notable changes to llamawatch are documented here.
 
+## Unreleased
+
+### Removed
+- **News feed, Library, weather and email panels.** They were built for one
+  particular setup and needed its own database layouts to show anything. The
+  Knowledge page now shows Docs and Files directly, with no tabs. Settings
+  for `press_room_db`, `hub_url` and the Library ChromaDB address are no
+  longer read.
+
 ## 0.6.4 (2026-12-10)
 
 ### Added

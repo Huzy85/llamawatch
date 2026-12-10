@@ -17,8 +17,6 @@
     "fleet_machines": true,
     "docker": true,
     "processes": true,
-    "press_room": true,
-    "library": true,
     "docs": true,
     "files": true,
     "voice": false

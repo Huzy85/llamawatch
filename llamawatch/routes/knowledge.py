@@ -1,5 +1,4 @@
-"""Knowledge endpoints: anomaly explain, library, web search, press room
-and file transfer."""
+"""Knowledge endpoints: anomaly explain, web search and file transfer."""
 
 import asyncio
 import json
@@ -15,7 +14,6 @@ from .. import approvals, audit, security
 from ..auth import is_auth_enabled
 from ..config import load_config
 from ..collectors import anomaly as _anomaly_mod
-from ..collectors import library_collector
 
 router = APIRouter()
 
@@ -58,71 +56,6 @@ async def anomaly_explain(request: Request):
         return {"explanation": explanation}
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-# ── Library / Knowledge Base API ──────────────────────────────────────────
-
-@router.get("/api/library/search")
-async def library_search(q: str = Query(..., min_length=1)):
-    """Search the knowledge hub."""
-    config = srv._config or load_config()
-    wc = config.get("widgets", {}).get("config", {}).get("library", {})
-    hub_url = wc.get("hub_url", "").rstrip("/")
-    if not hub_url:
-        return JSONResponse(status_code=400, content={"error": "No hub configured"})
-    key_path = wc.get("hub_api_key_path", "")
-    api_key = library_collector._read_key(key_path)
-    loop = asyncio.get_running_loop()
-    results = await loop.run_in_executor(
-        None, library_collector.search_hub, hub_url, q, api_key
-    )
-    return {"results": results}
-
-
-@router.get("/api/library/shelves")
-async def library_shelves():
-    """List ChromaDB collections as shelves."""
-    config = srv._config or load_config()
-    wc = config.get("widgets", {}).get("config", {}).get("library", {})
-    chromadb_url = wc.get("chromadb_url", "").rstrip("/")
-    if not chromadb_url:
-        return JSONResponse(status_code=400, content={"error": "No ChromaDB configured"})
-    chroma_base = f"{chromadb_url}/api/v2/tenants/default_tenant/databases/default_database"
-
-    def _do():
-        collections = library_collector._http_get(f"{chroma_base}/collections")
-        if collections is None:
-            return {"error": "ChromaDB unreachable", "shelves": []}
-        shelves = []
-        for col in collections:
-            name = col.get("name", "unknown")
-            col_id = col.get("id", "")
-            count_data = library_collector._http_get(f"{chroma_base}/collections/{col_id}/count")
-            count = int(count_data) if count_data is not None else 0
-            shelves.append({
-                "name": name, "id": col_id, "count": count,
-                "friendly_name": library_collector._friendly_name(name),
-            })
-        shelves.sort(key=lambda s: s["count"], reverse=True)
-        return {"shelves": shelves}
-
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _do)
-
-
-@router.get("/api/library/shelf/{collection_id}")
-async def library_shelf(collection_id: str):
-    """Get documents from a ChromaDB collection."""
-    config = srv._config or load_config()
-    wc = config.get("widgets", {}).get("config", {}).get("library", {})
-    chromadb_url = wc.get("chromadb_url", "").rstrip("/")
-    if not chromadb_url:
-        return JSONResponse(status_code=400, content={"error": "No ChromaDB configured"})
-    loop = asyncio.get_running_loop()
-    docs = await loop.run_in_executor(
-        None, library_collector.get_shelf_documents, chromadb_url, collection_id
-    )
-    return {"documents": docs}
 
 
 @router.post("/api/search")
@@ -217,145 +150,6 @@ async def refine_search_query(request: Request):
     loop = asyncio.get_running_loop()
     query = await loop.run_in_executor(None, _call_llm)
     return {"query": query}
-
-
-# ── Press Room article detail ─────────────────────────────────────────────────
-
-@router.get("/api/press-room/article/{article_id}")
-async def press_room_article(article_id: str):
-    """Return full content for a single Press Room article."""
-    import sqlite3 as _sq3
-    _db = srv._pr_db()
-    def _fetch():
-        if not _db or not _db.exists():
-            return {"error": "articles DB not configured"}
-        try:
-            con = _sq3.connect(f"file:{_db}?mode=ro", uri=True, timeout=2)
-            con.row_factory = _sq3.Row
-            row = con.execute(
-                "SELECT id, title, hook, analysis, predictions, signal_card, topic_display, created_at FROM articles WHERE id=?",
-                (article_id,)
-            ).fetchone()
-            con.close()
-            if not row:
-                return {"error": "not found"}
-            return {
-                "id": row["id"],
-                "title": row["title"] or "",
-                "hook": row["hook"] or "",
-                "analysis": row["analysis"] or "",
-                "predictions": row["predictions"] or "",
-                "signal_card": row["signal_card"] or "",
-                "topic": row["topic_display"] or "",
-                "created_at": row["created_at"] or "",
-            }
-        except Exception as e:
-            return {"error": str(e)}
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _fetch)
-
-
-# ── Press Room draft generation ──────────────────────────────────────────────
-
-@router.post("/api/press-room/draft/{article_id}")
-async def press_room_draft(article_id: str):
-    """Generate an X post draft from an article via an optional Claude proxy, falling back to the first configured LLM backend."""
-    import sqlite3 as _sq3
-    _db = srv._pr_db()
-    _cfg = load_config()
-    _claude_proxy = _cfg.get("claude_proxy_url")
-    _backends = _cfg.get("backends") or []
-    _backend_url = _backends[0].get("url") if _backends else None
-
-    def _fetch_and_draft():
-        # Fetch article
-        if not _db or not _db.exists():
-            return {"error": "articles DB not configured"}
-        try:
-            con = _sq3.connect(f"file:{_db}?mode=ro", uri=True, timeout=2)
-            con.row_factory = _sq3.Row
-            row = con.execute(
-                "SELECT title, hook, analysis FROM articles WHERE id=?", (article_id,)
-            ).fetchone()
-            con.close()
-            if not row:
-                return {"error": "article not found"}
-            title    = row["title"] or ""
-            hook     = row["hook"] or ""
-            analysis = (row["analysis"] or "")[:600]
-        except Exception as e:
-            return {"error": str(e)}
-
-        prompt = (
-            "Write a single X (Twitter) post about this intelligence article. "
-            "Maximum 280 characters. Be specific and factual — lead with the most important fact. "
-            "No hashtags. No emojis. No filler. Return only the post text, nothing else.\n\n"
-            f"Title: {title}\n"
-            + (f"Summary: {hook}\n" if hook else "")
-            + (f"Detail: {analysis}\n" if analysis else "")
-        )
-
-        # Optionally try a Claude proxy first, then fall back to the LLM backend
-        draft = None
-        model_used = "Claude"
-        if _claude_proxy:
-            try:
-                payload = json.dumps({"prompt": prompt, "timeout": 90}).encode()
-                req = urllib.request.Request(
-                    _claude_proxy,
-                    data=payload,
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                resp = urllib.request.urlopen(req, timeout=100)
-                result = json.loads(resp.read().decode())
-                if result.get("returncode", 1) == 0:
-                    draft = (result.get("output") or "").strip() or None
-            except Exception:
-                pass
-
-        if not draft:
-            # Fall back to the first configured LLM backend
-            if not _backend_url:
-                return {"error": "No LLM backend configured for drafts"}
-            model_used = "Backend"
-            try:
-                hp = json.dumps({
-                    "messages": [{"role": "user", "content": prompt}],
-                    "max_tokens": 160,
-                    "temperature": 0.7,
-                    "chat_template_kwargs": {"enable_thinking": False},
-                }).encode()
-                hreq = urllib.request.Request(
-                    _backend_url.rstrip("/") + "/v1/chat/completions",
-                    data=hp,
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                hresp = urllib.request.urlopen(hreq, timeout=30)
-                hresult = json.loads(hresp.read().decode())
-                raw = hresult["choices"][0]["message"]["content"].strip()
-                if "<think>" in raw:
-                    raw = raw.split("</think>")[-1].strip()
-                draft = raw
-            except Exception as e:
-                return {"error": f"Draft generation failed: {e}"}
-
-        return {"draft": draft, "model": model_used}
-
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _fetch_and_draft)
-
-
-# ── Which optional Intel sources are set up ───────────────────────────────────
-
-@router.get("/api/knowledge/sources")
-async def knowledge_sources():
-    """Tell the Knowledge page which Intel panels have a source, so it can
-    hide the ones that would only ever be empty. Says nothing about the paths."""
-    cfg = load_config()
-    db = srv._pr_db()
-    return {"press_room": bool(db and db.exists())}
 
 
 # ── File transfer (upload to inbox, download from share) ──────────────────────

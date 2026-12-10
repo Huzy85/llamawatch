@@ -15,7 +15,7 @@ def test_registry_discovers_all_expected_collectors():
     ids = registry.get_available_ids()
     expected = {
         "system", "model-status", "services", "timers",
-        "network", "weather", "email", "claude-code",
+        "network", "logs", "claude-code",
     }
     for wid in expected:
         assert wid in ids, f"Expected collector '{wid}' not discovered"
@@ -61,7 +61,7 @@ def test_registry_get_collector_missing():
 
 def test_registry_preserves_enabled_order():
     registry = CollectorRegistry()
-    order = ["network", "system", "email"]
+    order = ["network", "system", "logs"]
     enabled = registry.get_enabled(order)
     assert enabled == order
 

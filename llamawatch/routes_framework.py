@@ -1,4 +1,4 @@
-"""APIRouter for framework endpoints: connections, audit, SSE, press-room."""
+"""APIRouter for framework endpoints: connections, audit, SSE, docs browser."""
 import json
 import os
 import sqlite3
@@ -23,16 +23,6 @@ _DOCS_SKIP = {".git", "__pycache__", "node_modules", "worktrees", ".superpowers"
               "__tests__", "static", "public", "reports", "brainstorm", ".lovable",
               "benchmark", "fixtures", "snapshots", "challenges", "rss", "saved-drafts",
               "job_specs", "skills", "docs", "archive", "news", "drafts"}
-
-
-def _articles_db():
-    """Press Room articles DB path from config, or None when unset."""
-    try:
-        from .config import load_config
-        p = load_config().get("press_room_db")
-    except Exception:
-        p = None
-    return Path(os.path.expanduser(p)) if p else None
 
 
 def _docs_all_roots():
@@ -134,137 +124,6 @@ async def sse_endpoint(request: Request):
     hub = get_hub(cfg, srv._adapters)
     hub._registry = srv._collector_registry
     return EventSourceResponse(event_stream(hub, cfg, srv._adapters, enabled_ids))
-
-
-# Note: GET /api/press-room/article/{id} is served from server.py (registered
-# first, so it takes precedence). Not duplicated here.
-
-
-# ── Press Room: search ────────────────────────────────────────────────────────
-
-@router.get("/api/press-room/search")
-async def press_room_search(q: str = "", limit: int = 30):
-    """Search press room articles by title/topic keyword, most-recent first.
-    Empty q returns the latest N articles.
-    Returns {articles:[{id,title,status,when,topic}]}.
-    """
-    db_path = _articles_db()
-    if not db_path or not db_path.exists():
-        return {"articles": [], "total": 0, "query": q}
-    try:
-        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2)
-        con.row_factory = sqlite3.Row
-        cur = con.cursor()
-        lim = max(1, min(200, limit))
-        if q.strip():
-            pattern = f"%{q.strip()}%"
-            rows = cur.execute(
-                """SELECT id, title, topic_key, topic_display, tier, created_at
-                   FROM articles
-                   WHERE title LIKE ? OR topic_key LIKE ? OR topic_display LIKE ?
-                   ORDER BY created_at DESC
-                   LIMIT ?""",
-                (pattern, pattern, pattern, lim),
-            ).fetchall()
-            total = cur.execute(
-                "SELECT COUNT(*) FROM articles WHERE title LIKE ? OR topic_key LIKE ? OR topic_display LIKE ?",
-                (pattern, pattern, pattern),
-            ).fetchone()[0]
-        else:
-            rows = cur.execute(
-                "SELECT id, title, topic_key, topic_display, tier, created_at FROM articles ORDER BY created_at DESC LIMIT ?",
-                (lim,),
-            ).fetchall()
-            total = cur.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-        con.close()
-
-        import datetime
-
-        def _when(created_at):
-            if not created_at:
-                return ""
-            try:
-                dt = datetime.datetime.fromisoformat(created_at.replace("Z", "+00:00"))
-                now = datetime.datetime.now(datetime.timezone.utc)
-                delta = now - dt.astimezone(datetime.timezone.utc)
-                mins = int(delta.total_seconds() / 60)
-                if mins < 60:
-                    return f"{mins}m ago"
-                hrs = mins // 60
-                if hrs < 24:
-                    return f"{hrs}h ago"
-                return f"{delta.days}d ago"
-            except Exception:
-                return created_at[:10] if created_at else ""
-
-        def _status(tier):
-            tmap = {0: "tier-0", 1: "tier-1", 2: "tier-2"}
-            return tmap.get(tier, "article")
-
-        articles = []
-        for row in rows:
-            topic = (row["topic_display"] or row["topic_key"] or "").replace("topic:", "").replace("_", " ")
-            articles.append({
-                "id":     row["id"],
-                "title":  row["title"] or "(untitled)",
-                "topic":  topic,
-                "status": _status(row["tier"] or 0),
-                "when":   _when(row["created_at"]),
-            })
-        return {"articles": articles, "total": total, "query": q}
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={"error": str(exc)})
-
-
-# ── RAG Library: search via the RAG hub ────────────────────────────────────────────
-
-def _hub_config():
-    """Return (hub_url, api_key) from config, or (None, '') when unset."""
-    try:
-        from .config import load_config
-        cfg = load_config()
-    except Exception:
-        return None, ""
-    hub_url = cfg.get("hub_url")
-    key = ""
-    kp = cfg.get("hub_api_key_path")
-    if kp:
-        p = Path(os.path.expanduser(kp))
-        if p.exists():
-            key = p.read_text().strip()
-    return hub_url, key
-
-
-@router.get("/api/library/hub-search")
-async def library_hub_search(q: str = Query(..., min_length=1)):
-    """Search a configured knowledge hub's RAG library.
-    Proxies GET <hub_url>/docs?q=<q> with the configured API key.
-    Returns {results:[...]} or {results:[],error:...} when not configured/unreachable.
-    """
-    hub_url, key = _hub_config()
-    if not hub_url:
-        return {"results": [], "error": "hub not configured"}
-    url = f"{hub_url.rstrip('/')}/docs?q={urllib.parse.quote(q)}"
-    try:
-        req = urllib.request.Request(url, headers={"X-API-Key": key})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            raw = json.loads(resp.read().decode())
-    except urllib.error.URLError:
-        return {"results": [], "error": "hub unreachable"}
-    except Exception as exc:
-        return {"results": [], "error": str(exc)}
-
-    results = []
-    # Hub returns a list or {"results":[...]} or {"hits":[...]}
-    hits = raw if isinstance(raw, list) else (raw.get("results") or raw.get("hits") or [])
-    for hit in hits[:20]:
-        results.append({
-            "title":   hit.get("title") or hit.get("document_title") or hit.get("source", ""),
-            "snippet": hit.get("text") or hit.get("chunk") or hit.get("content") or "",
-            "source":  hit.get("source") or hit.get("collection") or "",
-            "score":   hit.get("score") or hit.get("relevance") or 0,
-        })
-    return {"results": results, "query": q}
 
 
 # ── Docs browser ──────────────────────────────────────────────────────────────
