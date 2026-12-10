@@ -3077,28 +3077,55 @@
     }
 
     var _shareFiles = [];
+    var _inboxHits = [];
+    var _inboxQuery = "";
+    var _inboxTimer = null;
+    var _inboxSeq = 0;
+
+    // The search box also looks in the inbox (where uploads land), by filename.
+    // The inbox is searched on the server, never listed whole.
+    function _searchInbox() {
+      var input = document.getElementById("files-search-input");
+      var q = input ? input.value.trim() : "";
+      if (!q) { _inboxHits = []; _inboxQuery = ""; _renderFileList(); return; }
+      var seq = ++_inboxSeq;
+      fetch("/api/files/inbox?q=" + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+        if (seq !== _inboxSeq) return;
+        _inboxHits = d.files || [];
+        _inboxQuery = q.toLowerCase();
+        _renderFileList();
+      }).catch(function () {});
+    }
+
+    function _fileRow(f, fromInbox) {
+      var href = "/api/files/download/" + encodeURIComponent(f.name) + (fromInbox ? "?from=inbox" : "");
+      return '<div class="file-dl-row">' +
+        '<span class="file-dl-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+        (fromInbox ? '<span class="file-dl-src">inbox</span>' : '') +
+        '<span class="file-dl-size">' + _fmtSize(f.size) + '</span>' +
+        '<a class="file-dl-btn" href="' + href + '" download="' + esc(f.name) + '">Download</a>' +
+        (fromInbox ? '' : '<button class="file-dl-del" data-fname="' + esc(f.name) + '" title="Remove">&#10005;</button>') +
+      '</div>';
+    }
+
     function _renderFileList() {
       var list = document.getElementById("file-download-list");
       if (!list) return;
       var input = document.getElementById("files-search-input");
       var q = input ? input.value.trim().toLowerCase() : "";
       var files = q ? _shareFiles.filter(function (f) { return f.name.toLowerCase().includes(q); }) : _shareFiles;
-      if (q && !files.length) {
-        list.innerHTML = '<div class="know-empty-state know-empty-state-sm"><div class="know-empty-title">No files match</div></div>';
+      var inbox = (q && _inboxQuery === q) ? _inboxHits : [];
+      if (q && !files.length && !inbox.length) {
+        list.innerHTML = '<div class="know-empty-state know-empty-state-sm"><div class="know-empty-title">' +
+          (_inboxQuery === q ? "No files match in share or inbox" : "Searching…") + '</div></div>';
         return;
       }
-      if (!files.length) {
-        list.innerHTML = '<div class="know-empty-state know-empty-state-sm"><div class="know-empty-icon">▤</div><div class="know-empty-title">No files ready</div><div class="know-empty-sub">Ask Claude Code to put a file in ~/inbox/llamawatch-share/</div></div>';
+      if (!files.length && !inbox.length) {
+        list.innerHTML = '<div class="know-empty-state know-empty-state-sm"><div class="know-empty-icon">▤</div><div class="know-empty-title">No files ready</div><div class="know-empty-sub">Type a name above to search your uploads in the inbox</div></div>';
         return;
       }
-      list.innerHTML = files.map(function (f) {
-        return '<div class="file-dl-row">' +
-          '<span class="file-dl-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
-          '<span class="file-dl-size">' + _fmtSize(f.size) + '</span>' +
-          '<a class="file-dl-btn" href="/api/files/download/' + encodeURIComponent(f.name) + '" download="' + esc(f.name) + '">Download</a>' +
-          '<button class="file-dl-del" data-fname="' + esc(f.name) + '" title="Remove">&#10005;</button>' +
-        '</div>';
-      }).join("");
+      list.innerHTML = files.map(function (f) { return _fileRow(f, false); }).join("") +
+        inbox.map(function (f) { return _fileRow(f, true); }).join("");
       list.querySelectorAll(".file-dl-del").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var name = btn.dataset.fname;
@@ -3109,7 +3136,11 @@
     }
 
     var _filesSearch = document.getElementById("files-search-input");
-    if (_filesSearch) _filesSearch.addEventListener("input", _renderFileList);
+    if (_filesSearch) _filesSearch.addEventListener("input", function () {
+      _renderFileList();
+      clearTimeout(_inboxTimer);
+      _inboxTimer = setTimeout(_searchInbox, 250);
+    });
 
     var _refreshBtn = document.getElementById("files-refresh-btn");
     if (_refreshBtn) _refreshBtn.addEventListener("click", _loadFileList);

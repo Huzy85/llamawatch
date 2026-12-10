@@ -4,6 +4,13 @@ All notable changes to llamawatch are documented here.
 
 ## Unreleased
 
+### Added
+- **Search your uploads.** The search box in Files now also finds files in the
+  inbox by name, newest first, each with a Download button. The inbox is
+  searched on the server, never listed whole.
+- **Raspberry Pi temperatures.** Remote machines without `sensors` (such as a
+  Pi) now report CPU temperature from the kernel's thermal zone.
+
 ### Removed
 - **News feed, Library, weather and email panels.** They were built for one
   particular setup and needed its own database layouts to show anything. The

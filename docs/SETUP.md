@@ -491,7 +491,7 @@ curl -s "http://localhost:8888/search?q=test&format=json" | head -c 200
 
 The Knowledge view has two sections: Docs and Files.
 
-**Files** works with no setup. Upload sends files to `~/inbox` on the llamawatch computer. To hand a file to your phone, copy it into `~/inbox/llamawatch-share/` and it appears with a download button. Change the folders with `inbox_path` and `share_path` in `config.local.json`.
+**Files** works with no setup. Upload sends files to `~/inbox` on the llamawatch computer. To hand a file to your phone, copy it into `~/inbox/llamawatch-share/` and it appears with a download button. The search box finds files in both folders by name. Change the folders with `inbox_path` and `share_path` in `config.local.json`.
 
 **Docs** shows Markdown (`.md`) files from folders you choose:
 

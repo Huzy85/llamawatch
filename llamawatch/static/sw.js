@@ -1,9 +1,9 @@
-const CACHE_NAME = "lw-studio-v51";
+const CACHE_NAME = "lw-studio-v52";
 
 const SHELL = [
   "/studio",
-  "/static/studio.css?v=151",
-  "/static/studio.js?v=161",
+  "/static/studio.css?v=152",
+  "/static/studio.js?v=162",
   "/static/layout.js?v=3",
   "/static/wide.js?v=12",
   "/static/topojson-client.min.js",

@@ -249,11 +249,41 @@ async def files_list():
     return {"files": files}
 
 
+@router.get("/api/files/inbox")
+async def files_inbox_search(q: str = Query("", max_length=200), limit: int = Query(100, ge=1, le=500)):
+    """Find files directly inside the inbox whose name contains q (case ignored).
+
+    Top level only, no subfolders, newest first. An empty q returns nothing:
+    the inbox holds thousands of files, so it is searched, never listed whole.
+    """
+    needle = q.strip().lower()
+    if not needle:
+        return {"files": []}
+    inbox = _inbox_dir()
+    if not inbox.is_dir():
+        return {"files": []}
+    found = []
+    for p in inbox.iterdir():
+        if p.name.startswith(".") or needle not in p.name.lower():
+            continue
+        try:
+            if not p.is_file():
+                continue
+            st = p.stat()
+        except OSError:
+            continue
+        found.append({"name": p.name, "size": st.st_size, "modified": int(st.st_mtime)})
+    found.sort(key=lambda f: f["modified"], reverse=True)
+    return {"files": found[:limit]}
+
+
 @router.get("/api/files/download/{filename}")
-async def files_download(filename: str):
-    """Serve a file from the share directory for download."""
+async def files_download(filename: str, source: str = Query("share", alias="from")):
+    """Serve a file from the share directory (or, with ?from=inbox, the inbox) for download."""
     safe = Path(filename).name
-    path = _share_dir() / safe
+    if safe.startswith(".") and source == "inbox":
+        return JSONResponse({"error": "not found"}, status_code=404)
+    path = (_inbox_dir() if source == "inbox" else _share_dir()) / safe
     if not path.exists() or not path.is_file():
         return JSONResponse({"error": "not found"}, status_code=404)
     return FileResponse(str(path), filename=safe, media_type="application/octet-stream")

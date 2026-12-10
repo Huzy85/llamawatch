@@ -41,6 +41,9 @@ disk_raw = sh("df / | awk 'NR==2{print $5}'").strip().rstrip("%")
 load_raw = sh("cat /proc/loadavg").split()
 sens = sh("sensors 2>/dev/null")
 ct = [float(m) for m in re.findall(r"Core \\d+:\\s+\\+([\\d\\.]+).C", sens)]
+if not ct:
+    try: ct = [int(open("/sys/class/thermal/thermal_zone0/temp").read()) / 1000.0]
+    except: pass
 try: up = int(float(open("/proc/uptime").read().split()[0]))
 except: up = None
 

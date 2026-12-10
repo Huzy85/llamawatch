@@ -1479,6 +1479,14 @@ body::before {
   font-family: monospace;
   flex-shrink: 0;
 }
+.file-dl-src {
+  font-size: var(--fs-1);
+  color: var(--text-3);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 4px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
 .file-dl-btn {
   font-size: var(--fs-1);
   padding: 3px 10px;
