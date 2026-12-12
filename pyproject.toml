@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llamawatch"
-version = "0.6.4"
+version = "0.6.5"
 description = "The control room for a home AI box: models, agents, cost and approvals in one self-hosted dashboard"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

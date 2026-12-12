@@ -2,7 +2,7 @@
 
 All notable changes to llamawatch are documented here.
 
-## Unreleased
+## 0.6.5 (2026-12-12)
 
 ### Added
 - **Search your uploads.** The search box in Files now also finds files in the
